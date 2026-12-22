@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>NB Enterprise — Staff Dashboard</title>
+        <link rel="icon" type="image/png" href="assets/favicon.png">
+        <link rel="stylesheet" href="assets/styles.css">
+        <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    </head>
+    <body class="app-page">
+
+        <aside class="sidebar" id="sidebar">
+            <a href="staff.html" class="sidebar-brand">
+                <img src="assets/logo.png" alt="NB Enterprise logo">
+            </a>
+
+            <nav class="sidebar-nav">
+                <a href="staff.html" class="active"><i class="bx bx-home-alt"></i> My Dashboard</a>
+                <a href="#recordSale"><i class="bx bx-dollar-circle"></i> Record Sale</a>
+                <a href="#expenses"><i class="bx bx-receipt"></i> Expenses</a>
+                <a href="#stockRemaining"><i class="bx bx-box"></i> Stock Remaining</a>
+                <a href="#myActivity"><i class="bx bx-history"></i> My Activity</a>
+            </nav>
+
+            <nav class="sidebar-nav sidebar-bottom">
+                <a href="#myAccount"><i class="bx bx-user-circle"></i> My Account</a>
+                <a href="#" id="logoutLink"><i class="bx bx-log-out"></i> Logout</a>
+            </nav>
+        </aside>
+
+        <div class="app-main">
+            <header class="topbar">
+                <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu">
+                    <i class="bx bx-menu"></i>
+                </button>
+                <div class="search-box">
+                    <i class="bx bx-search"></i>
+                    <input type="search" id="staffSearch" placeholder="Search stock...">
+                </div>
+                <div class="user-chip" style="margin-left:auto">
+                    <span class="avatar" id="userAvatar">S</span>
+                    <div>
+                        <strong id="userName">Staff</strong>
+                        <small id="userRole">Staff</small>
+                    </div>
+                </div>
+            </header>
+
+            <main class="dashboard">
+                <div class="welcome-card">
+                    <img src="assets/logo.png" alt="" class="welcome-logo">
+                    <div>
+                        <h1>NB Enterprise</h1>
+                        <p>Staff dashboard — record sales and expenses, check stock remaining.</p>
+                    </div>
+                </div>
+
+                <section class="stat-grid">
+                    <article class="stat-card">
+                        <i class="bx bx-dollar-circle stat-icon green"></i>
+                        <p>My Sales Today</p>
+                        <h2 id="mySalesToday">0</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-receipt stat-icon amber"></i>
+                        <p>My Expenses Today</p>
+                        <h2 id="myExpensesToday">GH₵ 0.00</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-cube stat-icon blue"></i>
+                        <p>Units In Stock</p>
+                        <h2 id="unitsInStock">0</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-error stat-icon red"></i>
+                        <p>Low / Out of Stock</p>
+                        <h2 id="lowOutCount">0</h2>
+                    </article>
+                </section>
+
+                <section class="panel" id="recordSale">
+                    <h3>Record Sale</h3>
+                    <form id="staffSaleForm" class="product-form">
+                        <select id="staffSaleProduct" required>
+                            <option value="">Choose product</option>
+                        </select>
+                        <input type="number" id="staffSaleQty" placeholder="Quantity" min="1" step="1" required>
+                        <input type="date" id="staffSaleDate" required>
+                        <button type="submit" class="btn-auth inline-btn">Record sale</button>
+                    </form>
+                    <p class="form-error" id="staffSaleError" hidden></p>
+                    <p class="panel-note" id="staffSaleSuccess" hidden></p>
+                </section>
+
+                <section class="panel" id="expenses">
+                    <h3>Record Expense</h3>
+                    <form id="staffExpenseForm" class="product-form">
+                        <input type="text" id="staffExpenseDescription" placeholder="Description" required>
+                        <input type="text" id="staffExpenseCategory" placeholder="Category (e.g. Transport)">
+                        <input type="number" id="staffExpenseAmount" placeholder="Amount (GH₵)" min="0" step="0.01" required>
+                        <input type="date" id="staffExpenseDate" required>
+                        <button type="submit" class="btn-auth inline-btn">Record expense</button>
+                    </form>
+                </section>
+
+                <section class="panel" id="stockRemaining">
+                    <h3>Stock Remaining</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Product</th><th>Category</th><th>Price</th><th>Stock Remaining</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="staffStockRows"></tbody>
+                    </table>
+                    <p class="empty-state" id="staffStockEmpty">No products yet. Ask the admin to add stock.</p>
+                </section>
+
+                <section class="panel" id="myActivity">
+                    <h3>My Recent Activity</h3>
+                    <ul class="legend" id="myActivityList"></ul>
+                    <p class="empty-state" id="myActivityEmpty">Nothing recorded by you yet.</p>
+                </section>
+                
+                <!-- My Account -->
+                <section class="panel" id="myAccount">
+                    <h3>My Account</h3>
+                    <p class="panel-note">Change your password, or generate a new recovery code.</p>
+
+                    <form id="changePasswordForm" class="product-form">
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="currentPassword" placeholder="Current password" required>
+                            <button type="button" class="eye-toggle" data-target="currentPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="newPassword" placeholder="New password" required>
+                            <button type="button" class="eye-toggle" data-target="newPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="confirmPassword" placeholder="Confirm new password" required>
+                            <button type="button" class="eye-toggle" data-target="confirmPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <button type="submit" class="btn-auth inline-btn">Change password</button>
+                    </form>
+                    <p class="form-error" id="changePasswordError" hidden></p>
+                    <p class="panel-note" id="changePasswordSuccess" hidden>✓ Password changed.</p>
+
+                    <hr style="border:none;border-top:1px solid #e6ecfa;margin:22px 0">
+
+                    <p class="panel-note">
+                        Lost your recovery code? Generate a new one. The old code stops working.
+                    </p>
+                    <button type="button" class="btn-auth inline-btn" id="newRecoveryBtn" style="margin-top:12px">
+                        Generate new recovery code
+                    </button>
+                    <div class="code-row" id="newRecoveryRow" hidden>
+                        <code id="newRecoveryCodeText"></code>
+                        <button type="button" class="btn-auth copy-btn" id="copyNewRecoveryBtn">Copy</button>
+                    </div>
+                    <p class="copy-success" id="newCopySuccess" hidden>
+                        ✓ Copied successfully — now paste it somewhere safe.
+                    </p>
+                    <p class="copy-fail" id="newCopyFail" hidden>
+                        Not copied — select the code above and copy it manually.
+                    </p>
+                </section>
+
+            </main>
+        </div>
+
+        <script src="assets/script.js"></script>
+    </body>
+</html>

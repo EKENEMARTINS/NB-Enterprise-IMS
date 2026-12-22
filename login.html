@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>NB Enterprise — Login</title>
+        <link rel="icon" type="image/png" href="assets/favicon.png">
+        <link rel="stylesheet" href="assets/styles.css">
+        <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    </head>
+    <body class="auth-page">
+
+        <a href="index.html" class="back-home">
+            <i class="bx bx-arrow-back"></i> Back to homepage
+        </a>
+
+        <div class="bg-circle bg1"></div>
+        <div class="bg-circle bg2"></div>
+        <div class="bg-circle bg3"></div>
+
+        <div class="auth-wrapper">
+            <div class="auth-card" id="authCard">
+
+                <!-- Login -->
+                <div class="form-panel login-panel">
+                    <img src="assets/logo.png" alt="NB Enterprise logo" class="flip-logo">
+                    <h1>Welcome</h1>
+                    <p class="subtitle">Login to continue to NB Enterprise</p>
+
+                    <form id="loginForm">
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="text" id="loginUsername" placeholder=" " autocomplete="username" required>
+                            <label>Username</label>
+                        </div>
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="password" id="loginPassword" placeholder=" " autocomplete="current-password" required>
+                            <label>Password</label>
+                            <button type="button" class="eye-toggle flip-eye" data-target="loginPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+
+                        <div class="options">
+                            <span></span>
+                            <a href="#" id="forgotLink">Forgot Password?</a>
+                        </div>
+
+                        <p class="form-error" id="loginError" hidden></p>
+                        <p class="auth-note" id="registrationClosed" hidden>
+                            Registration is closed. Staff accounts are created
+                            by the admin — sign in with the details given to you.
+                        </p>
+                        <button type="submit" class="main-btn">Login</button>
+                    </form>
+
+                    <div class="switch-area" id="toRegisterArea">
+                        <span>Don't have an account?</span>
+                        <button type="button" class="switch-circle" id="toRegisterBtn" aria-label="Go to registration">
+                            <i class="bx bx-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Registration -->
+                <div class="form-panel signup-panel">
+                    <img src="assets/logo.png" alt="NB Enterprise logo" class="flip-logo">
+                    <h1>Create Account</h1>
+                    <p class="subtitle">
+                        The first account created becomes the admin.
+                        After that, only the admin can create staff accounts.
+                    </p>
+
+                    <form id="registerForm">
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="text" id="registerName" placeholder=" " autocomplete="name" required>
+                            <label>Full Name</label>
+                        </div>
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="text" id="registerUsername" placeholder=" " autocomplete="username" required>
+                            <label>Username</label>
+                        </div>
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="email" id="registerEmail" placeholder=" " autocomplete="email" required>
+                            <label>Email Address</label>
+                        </div>
+                        <div class="input-group">
+                            <div class="electric-glow"></div>
+                            <div class="electric-border"></div>
+                            <input type="password" id="registerPassword" placeholder=" " autocomplete="new-password" required>
+                            <label>Password</label>
+                            <button type="button" class="eye-toggle flip-eye" data-target="registerPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+
+                        <div class="strength" id="registerStrength" hidden>
+                            <div class="strength-bar"><span id="strengthFill"></span></div>
+                            <p class="strength-label" id="strengthLabel"></p>
+                            <ul class="strength-list">
+                                <li data-rule="length">At least 8 characters</li>
+                                <li data-rule="lower">A lowercase letter</li>
+                                <li data-rule="upper">An uppercase letter</li>
+                                <li data-rule="number">A number</li>
+                                <li data-rule="symbol">A symbol (like ! @ # $ %)</li>
+                            </ul>
+                        </div>
+
+                        <p class="form-error" id="registerError" hidden></p>
+                        <button type="submit" class="main-btn">CREATE ACCOUNT</button>
+                    </form>
+
+                    <div class="switch-area">
+                        <span>Already have an account?</span>
+                        <button type="button" class="switch-circle" id="toLoginBtn" aria-label="Back to login">
+                            <i class="bx bx-arrow-back"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="modal-backdrop" id="recoveryModal" hidden>
+            <div class="modal-card">
+                <h2>Save your recovery code</h2>
+                <p>
+                    This is your way back in if you forget your password.
+                    No reset email is sent, so keep this code somewhere safe.
+                </p>
+                <div class="code-row">
+                    <code id="recoveryCodeText"></code>
+                    <button type="button" class="btn-auth copy-btn" id="copyRecoveryBtn">Copy</button>
+                </div>
+                <p class="copy-success" id="copySuccess" hidden>
+                    ✓ Copied successfully — now paste it somewhere safe.
+                </p>
+                <p class="copy-fail" id="copyFail" hidden>
+                    Not copied — select the code above and copy it manually.
+                </p>
+                <button type="button" class="btn-auth" id="recoveryDoneBtn">
+                    I have saved it — continue
+                </button>
+            </div>
+        </div>
+
+        <div class="modal-backdrop" id="forgotModal" hidden>
+            <div class="modal-card">
+                <h2>Reset your password</h2>
+                <p>
+                    Enter your username and the recovery code you saved,
+                    then choose a new password. No reset email is sent.
+                </p>
+                <form id="forgotForm">
+                    <div class="input-box">
+                        <input type="text" id="forgotUsername" placeholder="Username" required>
+                        <i class="bx bxs-user"></i>
+                    </div>
+                    <div class="input-box">
+                        <input type="text" id="forgotCode" placeholder="Recovery code (NB-XXXX-XXXX-XXXX)" required>
+                        <i class="bx bxs-key"></i>
+                    </div>
+                    <div class="input-box">
+                        <input type="password" id="forgotNewPassword" placeholder="New password" required>
+                        <button type="button" class="eye-toggle" data-target="forgotNewPassword" aria-label="Show password">
+                            <i class="bx bx-show"></i>
+                        </button>
+                    </div>
+                    <p class="form-error" id="forgotError" hidden></p>
+                    <p class="copy-success" id="forgotSuccess" hidden>
+                        ✓ Password reset. You can now log in with your new password.
+                    </p>
+                    <button type="submit" class="btn-auth">Reset password</button>
+                    <button type="button" class="btn-auth" id="forgotCloseBtn"
+                            style="background:transparent;color:var(--navy);margin-top:8px">
+                        Back to login
+                    </button>
+                </form>
+            </div>
+        </div>
+
+
+        <script src="assets/script.js"></script>
+    </body>
+</html>

@@ -1,0 +1,1261 @@
+// ============================================================
+// NB Enterprise — frontend logic
+// The pages never store business data themselves. They ask the
+// server through api(), keep the answer in `state`, and render
+// from state. After any change: reload state, re-render all.
+// ============================================================
+
+// ---- API helper: one place for every server call ----
+async function api(path, options = {}) {
+    const response = await fetch(path, {
+        method: options.method || 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        // The server's own error message is what the user sees.
+        throw new Error(data.error || 'Something went wrong. Please try again.');
+    }
+    return data;
+}
+
+// ---- App state, loaded from the server ----
+const state = {
+    categories: [],
+    products: [],
+    movements: [],
+    expenses: [],
+    users: [],
+    reports: null,
+    settings: null,
+};
+
+async function loadState() {
+    const [categories, products, movements, expenses, settings] = await Promise.all([
+        api('/api/categories'),
+        api('/api/products'),
+        api('/api/movements'),
+        api('/api/expenses'),
+        api('/api/settings'),
+    ]);
+    state.categories = categories.categories;
+    state.products = products.products;
+    state.movements = movements.movements;
+    state.expenses = expenses.expenses;
+    state.settings = settings.settings;
+
+    // Accounts and reports are admin-only endpoints.
+    if (signedInUser && signedInUser.role === 'admin') {
+        const [users, reports] = await Promise.all([
+        api('/api/users'),
+        api('/api/reports'),
+        ]);
+        state.users = users.users;
+        state.reports = reports;
+    }
+}
+
+function fillSettingsForm() {
+    const form = document.getElementById('settingsForm');
+    if (!form || !state.settings) return;
+    document.getElementById('settingBusinessName').value = state.settings.business_name;
+    document.getElementById('settingFullName').value = state.settings.full_name;
+    document.getElementById('settingCurrency').value = state.settings.currency;
+    document.getElementById('settingDefaultReorder').value = state.settings.default_reorder;
+}
+
+// Redraw everything from state. Each render function checks its
+// own elements exist, so admin renders are safe on the staff
+// page and staff renders are safe on the admin page.
+async function refreshAll() {
+    await loadState();
+    renderCategories();
+    renderProducts();
+    renderMovements();
+    renderExpenses();
+    renderDashboardStats();
+    drawStockChart();
+    drawCategoryChart();
+    renderTopSellers();
+    renderReports();
+    renderAccounts();
+    renderStaffPage();
+    fillSettingsForm();
+}
+
+// ---- Flip-card login page: flip between Login and Registration ----
+const authCard = document.getElementById('authCard');
+
+function flipCard(toRegister) {
+    if (!authCard) return;
+    authCard.classList.toggle('flipped', Boolean(toRegister));
+}
+
+if (authCard) {
+    const toRegisterBtn = document.getElementById('toRegisterBtn');
+    const toLoginBtn = document.getElementById('toLoginBtn');
+
+    if (toRegisterBtn) {
+        toRegisterBtn.addEventListener('click', () => flipCard(true));
+    }
+    if (toLoginBtn) {
+        toLoginBtn.addEventListener('click', () => flipCard(false));
+    }
+
+    // Homepage "Create account" arrives as login.html?mode=register
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'register') {
+        flipCard(true);
+    }
+}
+
+// ---- Lock registration once the admin account exists ----
+async function lockRegistrationIfClosed() {
+    const createLinks = document.querySelectorAll(
+        'a[href="login.html?mode=register"]'
+    );
+
+    // Nothing to lock on this page (e.g. the dashboard).
+    if (!authCard && createLinks.length === 0) return;
+
+    try {
+        const status = await api('/api/registration-status');
+        if (status.open) return; // no admin yet, registration stays open
+
+        // Homepage header, hero and footer: no more "Create account".
+        createLinks.forEach((link) => {
+            link.style.display = 'none';
+        });
+
+        if (!authCard) return; // homepage done; login page continues below
+
+        // Force the Login side and hide the way to Registration.
+        flipCard(false);
+        const toRegisterArea = document.getElementById('toRegisterArea');
+        if (toRegisterArea) toRegisterArea.style.display = 'none';
+
+        const note = document.getElementById('registrationClosed');
+        if (note) note.hidden = false;
+    } catch {
+        // Server unreachable: leave the page as it is.
+        // The server still refuses a second registration.
+    }
+}
+
+lockRegistrationIfClosed();
+
+// ---- Password eye toggles (every password box) ----
+document.querySelectorAll('.eye-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.target);
+        const icon = button.querySelector('i');
+        const showing = input.type === 'text';
+
+        input.type = showing ? 'password' : 'text';
+        icon.className = showing ? 'bx bx-show' : 'bx bx-hide';
+        button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        input.focus();
+    });
+});
+
+// ---- Password strength check (reused wherever a password is set) ----
+function checkPasswordStrength(password) {
+    const rules = {
+        length: password.length >= 8,
+        lower: /[a-z]/.test(password),
+        upper: /[A-Z]/.test(password),
+        number: /[0-9]/.test(password),
+        symbol: /[^A-Za-z0-9]/.test(password),
+    };
+    const score = Object.values(rules).filter(Boolean).length;
+    return { rules, score, strong: score === 5 };
+}
+
+const registerPassword = document.getElementById('registerPassword');
+
+if (registerPassword) {
+    const box = document.getElementById('registerStrength');
+    const fill = document.getElementById('strengthFill');
+    const label = document.getElementById('strengthLabel');
+    const labels = ['Weak', 'Weak', 'Fair', 'Good', 'Good', 'Strong'];
+    const colours = ['#d32f2f', '#d32f2f', '#f59e0b', '#7cb342', '#43a047', '#1e8e3e'];
+
+    registerPassword.addEventListener('input', () => {
+        const { rules, score } = checkPasswordStrength(registerPassword.value);
+        box.hidden = registerPassword.value.length === 0;
+        fill.style.width = (score / 5 * 100) + '%';
+        fill.style.background = colours[score];
+        label.textContent = labels[score];
+        label.style.color = colours[score];
+
+        box.querySelectorAll('li').forEach((item) => {
+        item.classList.toggle('ok', rules[item.dataset.rule]);
+        });
+    });
+}
+
+// ---- Register: first account becomes admin, then registration closes ----
+const registerForm = document.getElementById('registerForm');
+
+if (registerForm) {
+    registerForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('registerError');
+        error.hidden = true;
+
+        const password = document.getElementById('registerPassword').value;
+        if (!checkPasswordStrength(password).strong) {
+            error.textContent = 'Password is too weak — satisfy all five checklist items.';
+            error.hidden = false;
+            return;
+        }
+
+        try {
+        const { recoveryCode } = await api('/api/register', {
+            method: 'POST',
+            body: {
+            name: document.getElementById('registerName').value,
+            username: document.getElementById('registerUsername').value,
+            email: document.getElementById('registerEmail').value,
+            password,
+            },
+        });
+        document.getElementById('recoveryCodeText').textContent = recoveryCode;
+        document.getElementById('recoveryModal').hidden = false;
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+// ---- Copy recovery code, with clear confirmation ----
+const copyBtn = document.getElementById('copyRecoveryBtn');
+
+if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+        const codeEl = document.getElementById('recoveryCodeText');
+        const success = document.getElementById('copySuccess');
+        const fail = document.getElementById('copyFail');
+        success.hidden = true;
+        fail.hidden = true;
+
+        try {
+        await navigator.clipboard.writeText(codeEl.textContent);
+        copyBtn.textContent = '✓ Copied!';
+        copyBtn.classList.add('copied');
+        codeEl.classList.add('copied');
+        success.hidden = false;
+        setTimeout(() => {
+            copyBtn.textContent = 'Copy';
+            copyBtn.classList.remove('copied');
+            codeEl.classList.remove('copied');
+        }, 4000);
+        } catch {
+            // Never claim success when copying was blocked:
+            // select the code so the user can copy it manually.
+            fail.hidden = false;
+            const range = document.createRange();
+            range.selectNodeContents(codeEl);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+    });
+
+    document.getElementById('recoveryDoneBtn').addEventListener('click', () => {
+        window.location.href = 'dashboard.html';
+    });
+}
+
+// ---- Login: one form, role decides the door ----
+const loginForm = document.getElementById('loginForm');
+
+if (loginForm) {
+    loginForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('loginError');
+        error.hidden = true;
+
+        try {
+        const { user } = await api('/api/login', {
+            method: 'POST',
+            body: {
+            username: document.getElementById('loginUsername').value,
+            password: document.getElementById('loginPassword').value,
+            },
+        });
+        window.location.href = user.role === 'admin' ? 'dashboard.html' : 'staff.html';
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+// ---- Signed-in pages: guard, user chip, menu, logout ----
+let signedInUser = null;
+
+async function loadCurrentUser() {
+    try {
+        const { user } = await api('/api/me');
+        signedInUser = user;
+        return user;
+    } catch {
+        signedInUser = null;
+        return null;
+    }
+}
+
+function currentUser() {
+    return signedInUser;
+}
+
+const isDashboard = window.location.pathname.endsWith('dashboard.html');
+const isStaffPage = window.location.pathname.endsWith('staff.html');
+
+if (isDashboard || isStaffPage) {
+    loadCurrentUser().then(async (user) => {
+        if (!user) {
+            window.location.href = 'login.html';
+        } else if (isDashboard && user.role !== 'admin') {
+            window.location.href = 'staff.html';
+        } else if (isStaffPage && user.role === 'admin') {
+            window.location.href = 'dashboard.html';
+        } else {
+            const nameEl = document.getElementById('userName');
+            const roleEl = document.getElementById('userRole');
+            const avatarEl = document.getElementById('userAvatar');
+            if (nameEl) nameEl.textContent = user.name;
+            if (roleEl) roleEl.textContent = user.role === 'admin' ? 'Administrator' : 'Staff';
+            if (avatarEl) avatarEl.textContent = user.name.charAt(0).toUpperCase();
+            await refreshAll();
+        }
+    });
+}
+
+const menuBtn = document.getElementById('menuBtn');
+if (menuBtn) {
+    menuBtn.addEventListener('click', () => {
+        document.getElementById('sidebar').classList.toggle('open');
+    });
+}
+
+const logoutLink = document.getElementById('logoutLink');
+if (logoutLink) {
+    logoutLink.addEventListener('click', async (event) => {
+        event.preventDefault();
+        await api('/api/logout', { method: 'POST' });
+        window.location.href = 'login.html';
+    });
+}
+
+// ---- Categories and products ----
+function productStatus(product) {
+    if (product.stock <= 0) return { label: 'Out of stock', pill: 'pill-out' };
+    if (product.stock <= product.reorder_point) return { label: 'Low stock', pill: 'pill-out' };
+    return { label: 'In stock', pill: 'pill-in' };
+}
+
+function renderCategories() {
+    const categories = state.categories;
+    const chips = document.getElementById('categoryChips');
+    const select = document.getElementById('productCategory');
+    if (!chips || !select) return;
+
+    document.getElementById('categoriesEmpty').hidden = categories.length > 0;
+
+    chips.innerHTML = categories.map((category) => `
+        <span class="category-chip">
+        <span class="dot" style="background:${category.colour}"></span>
+        ${category.name}
+        <button type="button" data-delete-category="${category.id}" aria-label="Delete ${category.name}">×</button>
+        </span>
+    `).join('');
+
+    select.innerHTML = '<option value="">Choose category</option>' +
+        categories.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+
+    chips.querySelectorAll('[data-delete-category]').forEach((button) => {
+        button.addEventListener('click', async () => {
+        try {
+            await api(`/api/categories/${button.dataset.deleteCategory}`, { method: 'DELETE' });
+            await refreshAll();
+        } catch (err) {
+            // e.g. category still has products — server explains why.
+            alert(err.message);
+        }
+        });
+    });
+}
+
+function renderProducts() {
+    const products = state.products;
+    const categories = state.categories;
+    const rows = document.getElementById('productRows');
+    if (!rows) return;
+
+    document.getElementById('productsEmpty').hidden = products.length > 0;
+
+    rows.innerHTML = products.map((product) => {
+        const category = categories.find((c) => c.id === product.category_id);
+        const status = productStatus(product);
+        return `
+        <tr>
+            <td>${product.sku}</td>
+                <td>${product.name}</td>
+                <td>${category ? category.name : '—'}</td>
+                <td>GH₵ ${Number(product.cost).toFixed(2)}</td>
+                <td>GH₵ ${Number(product.price).toFixed(2)}</td>
+                <td>${product.stock}</td>
+                <td><span class="pill ${status.pill}">${status.label}</span></td>
+                <td>
+                <button type="button" data-delete-product="${product.id}" aria-label="Delete ${product.name}">×</button>
+            </td>
+        </tr>
+        `;
+    }).join('');
+
+    rows.querySelectorAll('[data-delete-product]').forEach((button) => {
+        button.addEventListener('click', async () => {
+        if (!confirm('Delete this product and its movement history?')) return;
+            await api(`/api/products/${button.dataset.deleteProduct}`, { method: 'DELETE' });
+            await refreshAll();
+        });
+    });
+}
+
+function renderDashboardStats() {
+    const products = state.products;
+    const totalEl = document.getElementById('statTotal');
+    if (!totalEl) return;
+
+    const inStock = products.filter((p) => p.stock > p.reorder_point).length;
+    const low = products.filter((p) => p.stock > 0 && p.stock <= p.reorder_point).length;
+    const out = products.filter((p) => p.stock <= 0).length;
+    const total = products.length;
+
+    totalEl.textContent = total;
+    document.getElementById('statInStock').textContent = inStock;
+    document.getElementById('statLow').textContent = low;
+    document.getElementById('statOut').textContent = out;
+
+    const pct = (n) => total === 0 ? 0 : Math.round(n / total * 100);
+    document.getElementById('statusInPct').textContent = pct(inStock) + '%';
+    document.getElementById('statusLowPct').textContent = pct(low) + '%';
+    document.getElementById('statusOutPct').textContent = pct(out) + '%';
+    document.getElementById('statusInBar').style.width = pct(inStock) + '%';
+    document.getElementById('statusLowBar').style.width = pct(low) + '%';
+    document.getElementById('statusOutBar').style.width = pct(out) + '%';
+
+    document.getElementById('alertDot').hidden = (low + out) === 0;
+}
+
+const categoryForm = document.getElementById('categoryForm');
+if (categoryForm) {
+    categoryForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const nameInput = document.getElementById('categoryName');
+        try {
+        await api('/api/categories', {
+            method: 'POST',
+            body: {
+            name: nameInput.value,
+            colour: document.getElementById('categoryColour').value,
+            },
+        });
+        nameInput.value = '';
+        await refreshAll();
+        } catch (err) {
+        alert(err.message);
+        }
+    });
+}
+
+const productForm = document.getElementById('productForm');
+if (productForm) {
+    productForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('productError');
+        error.hidden = true;
+        try {
+            await api('/api/products', {
+                method: 'POST',
+                body: {
+                    sku: document.getElementById('productSku').value,
+                    name: document.getElementById('productName').value,
+                    categoryId: Number(document.getElementById('productCategory').value) || null,
+                    cost: Number(document.getElementById('productCost').value || 0),
+                    price: Number(document.getElementById('productPrice').value || 0),
+                    // Opening stock is stock on hand, not a purchase,
+                    // so it never inflates purchase totals.
+                    openingStock: Number(document.getElementById('productOpeningStock').value || 0),
+                    reorderPoint: Number(document.getElementById('productReorder').value || 5),
+                },
+            });
+                productForm.reset();
+                document.getElementById('productReorder').value = 5;
+                await refreshAll();
+            } catch (err) {
+                error.textContent = err.message;
+                error.hidden = false;
+            }
+    });
+}
+
+// ---- Movements and expenses ----
+const STOCK_EFFECT = { purchase: 1, return: 1, sale: -1, damage: -1 };
+
+function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function fillProductSelect(selectId) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    const products = state.products;
+    select.innerHTML = '<option value="">Choose product</option>' +
+        products.map((p) => `<option value="${p.id}">${p.name} (${p.stock} in stock)</option>`).join('');
+}
+
+function renderMovements() {
+    const movements = state.movements;
+    const tbody = document.getElementById('recentTransactions');
+    if (!tbody) return;
+
+    document.getElementById('transactionsEmpty').hidden = movements.length > 0;
+
+    // Server sends newest first, with product_name included.
+    tbody.innerHTML = movements.slice(0, 5).map((movement, index) => {
+        const isIn = STOCK_EFFECT[movement.type] > 0;
+        return `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${movement.product_name || 'Deleted product'}</td>
+            <td><span class="pill ${isIn ? 'pill-in' : 'pill-out'}">${isIn ? 'In' : 'Out'}</span></td>
+            <td>${movement.quantity}</td>
+            <td>${movement.date}</td>
+        </tr>
+        `;
+    }).join('');
+
+    fillProductSelect('movementProduct');
+}
+
+function renderExpenses() {
+    const expenses = state.expenses;
+    const rows = document.getElementById('expenseRows');
+    if (!rows) return;
+
+    document.getElementById('expensesEmpty').hidden = expenses.length > 0;
+
+    rows.innerHTML = expenses.map((expense) => `
+        <tr>
+            <td>${expense.date}</td>
+            <td>${expense.description}</td>
+            <td>${expense.category || '—'}</td>
+            <td>GH₵ ${Number(expense.amount).toFixed(2)}</td>
+            <td>${expense.recorded_by}</td>
+        </tr>
+    `).join('');
+
+    const total = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+    document.getElementById('expenseTotal').textContent = `GH₵ ${total.toFixed(2)}`;
+}
+
+const movementForm = document.getElementById('movementForm');
+if (movementForm) {
+    document.getElementById('movementDate').value = todayISO();
+
+    movementForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('movementError');
+        error.hidden = true;
+        try {
+            await api('/api/movements', {
+                method: 'POST',
+                body: {
+                type: document.getElementById('movementType').value,
+                productId: Number(document.getElementById('movementProduct').value),
+                quantity: Number(document.getElementById('movementQty').value),
+                date: document.getElementById('movementDate').value,
+                },
+            });
+            movementForm.reset();
+            document.getElementById('movementDate').value = todayISO();
+            await refreshAll();
+            } catch (err) {
+                error.textContent = err.message;
+                error.hidden = false;
+            }
+    });
+}
+
+const expenseForm = document.getElementById('expenseForm');
+if (expenseForm) {
+    document.getElementById('expenseDate').value = todayISO();
+
+    expenseForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        await api('/api/expenses', {
+        method: 'POST',
+        body: {
+            description: document.getElementById('expenseDescription').value,
+            category: document.getElementById('expenseCategory').value,
+            amount: Number(document.getElementById('expenseAmount').value || 0),
+            date: document.getElementById('expenseDate').value,
+        },
+        });
+        expenseForm.reset();
+        document.getElementById('expenseDate').value = todayISO();
+        await refreshAll();
+    });
+}
+
+// ---- Charts (drawn by hand on canvas, from state) ----
+function lastSixMonths() {
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({
+        key: d.toISOString().slice(0, 7), // "2026-12"
+        label: d.toLocaleDateString('en-GB', { month: 'short' }),
+        stockIn: 0,
+        stockOut: 0,
+        });
+    }
+    return months;
+}
+
+function drawStockChart() {
+    const canvas = document.getElementById('stockChart');
+    if (!canvas) return;
+
+    const movements = state.movements;
+    document.getElementById('stockChartEmpty').hidden = movements.length > 0;
+    canvas.hidden = movements.length === 0;
+    if (movements.length === 0) return;
+
+    const months = lastSixMonths();
+    movements.forEach((movement) => {
+        const month = months.find((m) => m.key === movement.date.slice(0, 7));
+        if (!month) return;
+        if (STOCK_EFFECT[movement.type] > 0) month.stockIn += Number(movement.quantity);
+        else month.stockOut += Number(movement.quantity);
+    });
+
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width = canvas.offsetWidth;
+    const height = canvas.height;
+    const padding = 36;
+    const maxValue = Math.max(10, ...months.map((m) => Math.max(m.stockIn, m.stockOut)));
+
+    ctx.clearRect(0, 0, width, height);
+
+    const xFor = (i) => padding + i * (width - padding * 2) / (months.length - 1);
+    const yFor = (value) => height - padding - (value / maxValue) * (height - padding * 2);
+
+    // Grid lines + month labels
+    ctx.strokeStyle = '#e6ecfa';
+    ctx.fillStyle = '#5b6b8c';
+    ctx.font = '12px Poppins, sans-serif';
+    ctx.textAlign = 'center';
+    months.forEach((month, i) => {
+        ctx.beginPath();
+        ctx.moveTo(xFor(i), padding);
+        ctx.lineTo(xFor(i), height - padding);
+        ctx.stroke();
+        ctx.fillText(month.label, xFor(i), height - 12);
+    });
+
+    function drawLine(key, colour) {
+        ctx.beginPath();
+        months.forEach((month, i) => {
+            const x = xFor(i);
+            const y = yFor(month[key]);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        months.forEach((month, i) => {
+            ctx.beginPath();
+            ctx.arc(xFor(i), yFor(month[key]), 4, 0, Math.PI * 2);
+            ctx.fillStyle = colour;
+            ctx.fill();
+        });
+    }
+
+    drawLine('stockIn', '#7c5cff');  // purple
+    drawLine('stockOut', '#2f7df6'); // blue
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7c5cff';
+    ctx.fillText('● Stock In', padding, 18);
+    ctx.fillStyle = '#2f7df6';
+    ctx.fillText('● Stock Out', padding + 90, 18);
+}
+
+function drawCategoryChart() {
+    const canvas = document.getElementById('categoryChart');
+    if (!canvas) return;
+
+    const categories = state.categories;
+    const products = state.products;
+    const legend = document.getElementById('categoryLegend');
+
+    const slices = categories
+        .map((category) => ({
+        name: category.name,
+        colour: category.colour,
+        units: products
+            .filter((p) => p.category_id === category.id)
+            .reduce((sum, p) => sum + Number(p.stock), 0),
+        }))
+        .filter((slice) => slice.units > 0);
+
+    const total = slices.reduce((sum, s) => sum + s.units, 0);
+    document.getElementById('categoryEmpty').hidden = total > 0;
+    canvas.hidden = total === 0;
+    legend.innerHTML = '';
+    if (total === 0) return;
+
+    const ctx = canvas.getContext('2d');
+    const size = canvas.width = canvas.offsetWidth;
+    const height = canvas.height;
+    const centreX = size / 2;
+    const centreY = height / 2;
+    const radius = Math.min(size, height) / 2 - 14;
+
+    let startAngle = -Math.PI / 2; // start at the top
+    slices.forEach((slice) => {
+        const sweep = (slice.units / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(centreX, centreY);
+        ctx.arc(centreX, centreY, radius, startAngle, startAngle + sweep);
+        ctx.closePath();
+        ctx.fillStyle = slice.colour;
+        ctx.fill();
+        startAngle += sweep;
+    });
+
+    // Punch the donut hole
+    ctx.beginPath();
+    ctx.arc(centreX, centreY, radius * 0.58, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    ctx.fillStyle = '#17233f';
+    ctx.textAlign = 'center';
+    ctx.font = '700 26px Poppins, sans-serif';
+    ctx.fillText(total.toLocaleString(), centreX, centreY + 2);
+    ctx.font = '13px Poppins, sans-serif';
+    ctx.fillStyle = '#5b6b8c';
+    ctx.fillText('Units', centreX, centreY + 22);
+
+    legend.innerHTML = slices.map((slice) => `
+        <li>
+        <span><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${slice.colour}"></span>
+        ${slice.name}</span>
+        <strong>${Math.round(slice.units / total * 100)}%</strong>
+        </li>
+    `).join('');
+}
+
+function renderTopSellers() {
+    const container = document.getElementById('topSellers');
+    if (!container) return;
+
+    const movements = state.movements;
+    const products = state.products;
+
+    const soldByProduct = {};
+    movements
+        .filter((m) => m.type === 'sale')
+        .forEach((m) => {
+            soldByProduct[m.product_id] = (soldByProduct[m.product_id] || 0) + Number(m.quantity);
+        });
+
+    const top = Object.entries(soldByProduct)
+        .map(([productId, sold]) => ({
+            product: products.find((p) => p.id === Number(productId)),
+            sold,
+        }))
+        .filter((entry) => entry.product)
+        .sort((a, b) => b.sold - a.sold)
+        .slice(0, 4);
+
+    document.getElementById('topSellersEmpty').hidden = top.length > 0;
+
+    container.innerHTML = top.map((entry) => `
+        <article class="top-seller-card">
+            <h4>${entry.product.name}</h4>
+            <p>Sold: ${entry.sold}</p>
+            <p>GH₵ ${(entry.sold * Number(entry.product.price)).toFixed(2)} revenue</p>
+        </article>
+    `).join('');
+}
+
+window.addEventListener('resize', () => {
+    drawStockChart();
+    drawCategoryChart();
+});
+
+// ---- Account management (admin) ----
+function renderAccounts() {
+    const rows = document.getElementById('accountRows');
+    if (!rows) return;
+
+    rows.innerHTML = state.users.map((user) => `
+        <tr>
+        <td>${user.name}</td>
+        <td>${user.username}</td>
+        <td>${user.role === 'admin' ? 'Admin' : 'Staff'}</td>
+        <td>
+            <span class="pill ${user.active ? 'pill-in' : 'pill-out'}">
+            ${user.active ? 'Active' : 'Deactivated'}
+            </span>
+        </td>
+        <td>
+            ${user.role === 'staff' ? `
+            <button type="button" data-toggle-user="${user.id}">
+                ${user.active ? 'Deactivate' : 'Activate'}
+            </button>
+            <button type="button" data-reset-user="${user.id}">Reset password</button>
+            <button type="button" data-delete-user="${user.id}">Delete</button>
+            ` : '—'}
+        </td>
+        </tr>
+    `).join('');
+
+    rows.querySelectorAll('[data-toggle-user]').forEach((button) => {
+        button.addEventListener('click', async () => {
+        const user = state.users.find((u) => u.id === Number(button.dataset.toggleUser));
+        await api(`/api/users/${user.id}/active`, {
+            method: 'PATCH',
+            body: { active: !user.active },
+        });
+        await refreshAll();
+        });
+    });
+
+    rows.querySelectorAll('[data-reset-user]').forEach((button) => {
+        button.addEventListener('click', async () => {
+        const user = state.users.find((u) => u.id === Number(button.dataset.resetUser));
+        const newPassword = prompt(`New temporary password for ${user.name}:`);
+        if (!newPassword) return;
+        if (!checkPasswordStrength(newPassword).strong) {
+            alert('Too weak — it needs 8+ characters, upper and lower case, a number and a symbol.');
+            return;
+        }
+        const { recoveryCode } = await api(`/api/users/${user.id}/reset-password`, {
+            method: 'POST',
+            body: { newPassword },
+        });
+        alert(`Password reset. Give ${user.name} the new password, and this recovery code: ${recoveryCode}`);
+        });
+    });
+
+    rows.querySelectorAll('[data-delete-user]').forEach((button) => {
+        button.addEventListener('click', async () => {
+        const user = state.users.find((u) => u.id === Number(button.dataset.deleteUser));
+        if (!confirm(`Delete staff account for ${user.name}? Their past sales and expenses stay recorded.`)) return;
+        await api(`/api/users/${user.id}`, { method: 'DELETE' });
+        await refreshAll();
+        });
+    });
+}
+
+const staffForm = document.getElementById('staffForm');
+if (staffForm) {
+    staffForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('staffError');
+        error.hidden = true;
+
+        const password = document.getElementById('staffPassword').value;
+        if (!checkPasswordStrength(password).strong) {
+        error.textContent = 'Temporary password is too weak — satisfy all five checklist rules.';
+        error.hidden = false;
+        return;
+        }
+
+        try {
+            const { recoveryCode } = await api('/api/users', {
+                method: 'POST',
+                body: {
+                name: document.getElementById('staffName').value,
+                username: document.getElementById('staffUsername').value,
+                password,
+                },
+            });
+            staffForm.reset();
+            await refreshAll();
+            alert(`Staff account created. Give them their username, temporary password, and this recovery code: ${recoveryCode}`);
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+// ---- Staff dashboard ----
+function renderStaffPage() {
+    const stockRows = document.getElementById('staffStockRows');
+    if (!stockRows) return;
+
+    const user = currentUser();
+    if (!user) return;
+    const products = state.products;
+    const categories = state.categories;
+    const movements = state.movements;
+    const expenses = state.expenses;
+    const search = (document.getElementById('staffSearch').value || '').toLowerCase();
+
+    const visible = products.filter((p) =>
+        p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search)
+    );
+
+    document.getElementById('staffStockEmpty').hidden = visible.length > 0;
+    stockRows.innerHTML = visible.map((product) => {
+        const category = categories.find((c) => c.id === product.category_id);
+        const status = productStatus(product);
+        return `
+        <tr>
+            <td>${product.name}</td>
+            <td>${category ? category.name : '—'}</td>
+            <td>GH₵ ${Number(product.price).toFixed(2)}</td>
+            <td><strong>${product.stock}</strong></td>
+            <td><span class="pill ${status.pill}">${status.label}</span></td>
+        </tr>
+        `;
+    }).join('');
+
+    fillProductSelect('staffSaleProduct');
+
+    const today = todayISO();
+    const mySales = movements.filter(
+        (m) => m.type === 'sale' && m.recorded_by === user.name && m.date === today
+    );
+    const myExpenses = expenses.filter(
+        (e) => e.recorded_by === user.name && e.date === today
+    );
+
+    document.getElementById('mySalesToday').textContent =
+        mySales.reduce((sum, m) => sum + Number(m.quantity), 0);
+    document.getElementById('myExpensesToday').textContent =
+        `GH₵ ${myExpenses.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2)}`;
+    document.getElementById('unitsInStock').textContent =
+        products.reduce((sum, p) => sum + Number(p.stock), 0);
+    document.getElementById('lowOutCount').textContent =
+        products.filter((p) => p.stock <= p.reorder_point).length;
+
+    const activity = [
+        ...movements
+        .filter((m) => m.recorded_by === user.name)
+        .map((m) => {
+            const product = products.find((p) => p.id === m.product_id);
+            return { date: m.date, text: `Sale — ${product ? product.name : 'product'} × ${m.quantity}` };
+        }),
+        ...expenses
+        .filter((e) => e.recorded_by === user.name)
+        .map((e) => ({ date: e.date, text: `Expense — ${e.description}: GH₵ ${Number(e.amount).toFixed(2)}` })),
+    ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+
+    document.getElementById('myActivityEmpty').hidden = activity.length > 0;
+    document.getElementById('myActivityList').innerHTML =
+        activity.map((item) => `<li><span>${item.text}</span><strong>${item.date}</strong></li>`).join('');
+}
+
+const staffSaleForm = document.getElementById('staffSaleForm');
+if (staffSaleForm) {
+    document.getElementById('staffSaleDate').value = todayISO();
+
+    staffSaleForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('staffSaleError');
+        const success = document.getElementById('staffSaleSuccess');
+        error.hidden = true;
+        success.hidden = true;
+
+        const productId = Number(document.getElementById('staffSaleProduct').value);
+        const quantity = Number(document.getElementById('staffSaleQty').value);
+        const product = state.products.find((p) => p.id === productId);
+
+        try {
+        // Staff can only record sales — the server enforces this too.
+            const { stockRemaining } = await api('/api/movements', {
+                method: 'POST',
+                body: {
+                type: 'sale',
+                productId,
+                quantity,
+                date: document.getElementById('staffSaleDate').value,
+                },
+            });
+            success.textContent =
+                `✓ Sale recorded: ${product ? product.name : 'product'} × ${quantity}. Stock remaining: ${stockRemaining}.`;
+            success.hidden = false;
+            staffSaleForm.reset();
+            document.getElementById('staffSaleDate').value = todayISO();
+            await refreshAll();
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+const staffExpenseForm = document.getElementById('staffExpenseForm');
+if (staffExpenseForm) {
+    document.getElementById('staffExpenseDate').value = todayISO();
+
+    staffExpenseForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        await api('/api/expenses', {
+        method: 'POST',
+        body: {
+            description: document.getElementById('staffExpenseDescription').value,
+            category: document.getElementById('staffExpenseCategory').value,
+            amount: Number(document.getElementById('staffExpenseAmount').value || 0),
+            date: document.getElementById('staffExpenseDate').value,
+        },
+        });
+        staffExpenseForm.reset();
+        document.getElementById('staffExpenseDate').value = todayISO();
+        await refreshAll();
+    });
+}
+
+const staffSearch = document.getElementById('staffSearch');
+if (staffSearch) staffSearch.addEventListener('input', renderStaffPage);
+
+// ---- Reports (totals calculated by the server) ----
+function renderReports() {
+    const rows = document.getElementById('reportRows');
+    if (!rows) return;
+
+    const products = state.products;
+    const movements = state.movements;
+    const reports = state.reports || {
+        stockValue: 0, revenue: 0, purchaseCost: 0, totalExpenses: 0,
+    };
+
+    const soldByProduct = {};
+    movements
+        .filter((m) => m.type === 'sale')
+        .forEach((m) => {
+        soldByProduct[m.product_id] = (soldByProduct[m.product_id] || 0) + Number(m.quantity);
+        });
+
+    const money = (n) => `GH₵ ${Number(n).toFixed(2)}`;
+    document.getElementById('reportStockValue').textContent = money(reports.stockValue);
+    document.getElementById('reportRevenue').textContent = money(reports.revenue);
+    document.getElementById('reportPurchases').textContent = money(reports.purchaseCost);
+    document.getElementById('reportExpenses').textContent = money(reports.totalExpenses);
+
+    document.getElementById('reportEmpty').hidden = products.length > 0;
+    rows.innerHTML = products.map((product) => {
+        const sold = soldByProduct[product.id] || 0;
+        return `
+        <tr>
+            <td>${product.name}</td>
+            <td>${product.stock}</td>
+            <td>${money(product.cost)}</td>
+            <td>${money(product.price)}</td>
+            <td>${sold}</td>
+            <td>${money(sold * Number(product.price))}</td>
+        </tr>
+        `;
+    }).join('');
+}
+
+// ---- Settings ----
+const settingsForm = document.getElementById('settingsForm');
+if (settingsForm) {
+    settingsForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        await api('/api/settings', {
+        method: 'PUT',
+        body: {
+            businessName: document.getElementById('settingBusinessName').value,
+            fullName: document.getElementById('settingFullName').value,
+            currency: document.getElementById('settingCurrency').value,
+            defaultReorder: Number(document.getElementById('settingDefaultReorder').value || 5),
+        },
+        });
+        document.getElementById('settingsSaved').hidden = false;
+        await refreshAll();
+    });
+}
+
+// ---- My Account: change password + new recovery code ----
+const changePasswordForm = document.getElementById('changePasswordForm');
+if (changePasswordForm) {
+    changePasswordForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('changePasswordError');
+        const success = document.getElementById('changePasswordSuccess');
+        error.hidden = true;
+        success.hidden = true;
+
+        const newPassword = document.getElementById('newPassword').value;
+        if (!checkPasswordStrength(newPassword).strong) {
+            error.textContent = 'New password is too weak — satisfy all five checklist rules.';
+            error.hidden = false;
+            return;
+        }
+        if (newPassword !== document.getElementById('confirmPassword').value) {
+            error.textContent = 'New password and confirmation do not match.';
+            error.hidden = false;
+            return;
+        }
+
+        try {
+            await api('/api/change-password', {
+                method: 'POST',
+                body: {
+                currentPassword: document.getElementById('currentPassword').value,
+                newPassword,
+                },
+            });
+            changePasswordForm.reset();
+            success.hidden = false;
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+const newRecoveryBtn = document.getElementById('newRecoveryBtn');
+if (newRecoveryBtn) {
+    newRecoveryBtn.addEventListener('click', async () => {
+        // Server generates the code and stores only its hash;
+        // the old code stops working immediately.
+        const { recoveryCode } = await api('/api/new-recovery-code', { method: 'POST' });
+        document.getElementById('newRecoveryCodeText').textContent = recoveryCode;
+        document.getElementById('newRecoveryRow').hidden = false;
+    });
+}
+
+// Copy button with honest confirmation, reusable for any code box.
+function wireCopyButton(buttonId, codeId, successId, failId) {
+    const button = document.getElementById(buttonId);
+    if (!button) return;
+    button.addEventListener('click', async () => {
+        const codeEl = document.getElementById(codeId);
+        const success = document.getElementById(successId);
+        const fail = document.getElementById(failId);
+        success.hidden = true;
+        fail.hidden = true;
+        try {
+            await navigator.clipboard.writeText(codeEl.textContent);
+            button.textContent = '✓ Copied!';
+            button.classList.add('copied');
+            codeEl.classList.add('copied');
+            success.hidden = false;
+            setTimeout(() => {
+                button.textContent = 'Copy';
+                button.classList.remove('copied');
+                codeEl.classList.remove('copied');
+            }, 4000);
+        } catch {
+            fail.hidden = false;
+            const range = document.createRange();
+            range.selectNodeContents(codeEl);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+    });
+}
+
+wireCopyButton('copyNewRecoveryBtn', 'newRecoveryCodeText', 'newCopySuccess', 'newCopyFail');
+
+// ---- Forgot Password (recovery code, no reset email) ----
+const forgotLink = document.getElementById('forgotLink');
+if (forgotLink) {
+    const modal = document.getElementById('forgotModal');
+    forgotLink.addEventListener('click', (event) => {
+        event.preventDefault();
+        modal.hidden = false;
+    });
+    document.getElementById('forgotCloseBtn').addEventListener('click', () => {
+        modal.hidden = true;
+    });
+}
+
+const forgotForm = document.getElementById('forgotForm');
+if (forgotForm) {
+    forgotForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const error = document.getElementById('forgotError');
+        const success = document.getElementById('forgotSuccess');
+        error.hidden = true;
+        success.hidden = true;
+
+        const newPassword = document.getElementById('forgotNewPassword').value;
+        if (!checkPasswordStrength(newPassword).strong) {
+            error.textContent = 'New password is too weak — satisfy all five checklist rules.';
+            error.hidden = false;
+            return;
+        }
+
+        try {
+            const { recoveryCode } = await api('/api/forgot-password', {
+                method: 'POST',
+                body: {
+                username: document.getElementById('forgotUsername').value,
+                recoveryCode: document.getElementById('forgotCode').value,
+                newPassword,
+                },
+            });
+            forgotForm.reset();
+            // The old code is used up; show the fresh one to save.
+            success.textContent =
+                `✓ Password reset. Your new recovery code is ${recoveryCode} — save it now.`;
+            success.hidden = false;
+        } catch (err) {
+            error.textContent = err.message;
+            error.hidden = false;
+        }
+    });
+}
+
+// Footer year, always current
+const footerYear = document.getElementById('footerYear');
+if (footerYear) footerYear.textContent = new Date().getFullYear();
+
+// ---- Button ripple: a circle grows from where you clicked ----
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+if (!reduceMotion) {
+    document.querySelectorAll('.btn, .footer-contact a').forEach((button) => {
+        button.addEventListener('click', (event) => {
+        const rect = button.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        ripple.style.width = ripple.style.height = `${size}px`;
+        ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+        ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+        button.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 650);
+        });
+    });
+
+    // ---- Hero glow follows the mouse ----
+    const hero = document.querySelector('.hero');
+    if (hero) {
+        hero.addEventListener('mousemove', (event) => {
+        const rect = hero.getBoundingClientRect();
+        hero.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+        hero.style.setProperty('--my', `${event.clientY - rect.top}px`);
+        });
+    }
+}

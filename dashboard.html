@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>NB Enterprise — Dashboard</title>
+        <link rel="icon" type="image/png" href="assets/favicon.png">
+        <link rel="stylesheet" href="assets/styles.css">
+        <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    </head>
+    <body class="app-page">
+
+        <aside class="sidebar" id="sidebar">
+            <a href="dashboard.html" class="sidebar-brand">
+                <img src="assets/logo.png" alt="NB Enterprise logo">
+            </a>
+
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="active"><i class="bx bx-home-alt"></i> Dashboard</a>
+                <a href="#products"><i class="bx bx-package"></i> Products</a>
+                <a href="#inventory"><i class="bx bx-box"></i> Inventory</a>
+                <a href="#purchase"><i class="bx bx-cart"></i> Purchase</a>
+                <a href="#sales"><i class="bx bx-dollar-circle"></i> Sales</a>
+                <a href="#expenses"><i class="bx bx-receipt"></i> Expenses</a>
+                <a href="#suppliers"><i class="bx bx-group"></i> Suppliers</a>
+                <a href="#accounts"><i class="bx bx-user-circle"></i> Accounts</a>
+                <a href="#reports"><i class="bx bx-file"></i> Reports</a>
+            </nav>
+
+            <nav class="sidebar-nav sidebar-bottom">
+                <a href="#settings"><i class="bx bx-cog"></i> Settings</a>
+                <a href="#" id="logoutLink"><i class="bx bx-log-out"></i> Logout</a>
+            </nav>
+        </aside>
+
+        <div class="app-main">
+            <header class="topbar">
+                <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu">
+                    <i class="bx bx-menu"></i>
+                </button>
+
+                <div class="search-box">
+                    <i class="bx bx-search"></i>
+                    <input type="search" id="globalSearch" placeholder="Search products, SKU, or category...">
+                </div>
+
+                <button type="button" class="icon-btn" id="alertsBtn" aria-label="Stock alerts">
+                    <i class="bx bx-bell"></i>
+                    <span class="alert-dot" id="alertDot" hidden></span>
+                </button>
+
+                <div class="user-chip">
+                    <span class="avatar" id="userAvatar">A</span>
+                    <div>
+                        <strong id="userName">Admin</strong>
+                        <small id="userRole">Administrator</small>
+                    </div>
+                </div>
+            </header>
+
+            <main class="dashboard">
+                <div class="welcome-card">
+                    <img src="assets/logo.png" alt="" class="welcome-logo">
+                    <div>
+                    <h1>NB Enterprise</h1>
+                    <p>Nana Boakye Enterprise — chainsaws &amp; spare parts</p>
+                    </div>
+                </div>
+
+                <!-- Four stat cards -->
+                <section class="stat-grid">
+                    <article class="stat-card">
+                        <i class="bx bx-package stat-icon blue"></i>
+                        <p>Total Products</p>
+                        <h2 id="statTotal">0</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-cube stat-icon green"></i>
+                        <p>In Stock</p>
+                        <h2 id="statInStock">0</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-error stat-icon amber"></i>
+                        <p>Low Stock</p>
+                        <h2 id="statLow">0</h2>
+                    </article>
+                    <article class="stat-card">
+                        <i class="bx bx-cart stat-icon red"></i>
+                        <p>Out of Stock</p>
+                        <h2 id="statOut">0</h2>
+                    </article>
+                </section>
+
+                <!-- Charts row -->
+                <section class="chart-grid">
+                    <article class="panel">
+                        <h3>Stock Overview</h3>
+                        <p class="panel-note">Stock In vs Stock Out</p>
+                        <canvas id="stockChart" height="220"></canvas>
+                        <p class="empty-state" id="stockChartEmpty">
+                            No purchases or sales yet. Record a movement and the chart will appear here.
+                        </p>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Inventory by Category</h3>
+                        <canvas id="categoryChart" height="220"></canvas>
+                        <ul class="legend" id="categoryLegend"></ul>
+                        <p class="empty-state" id="categoryEmpty">
+                            No categories yet. Add your first category to see this chart.
+                        </p>
+                    </article>
+                </section>
+
+                <!-- Transactions + stock status -->
+                <section class="chart-grid">
+                    <article class="panel">
+                        <h3>Recent Transactions</h3>
+                        <table class="data-table">
+                            <thead>
+                                <tr><th>#</th><th>Product</th><th>Type</th><th>Quantity</th><th>Date</th></tr>
+                            </thead>
+                            <tbody id="recentTransactions"></tbody>
+                        </table>
+                        <p class="empty-state" id="transactionsEmpty">
+                            Nothing yet. Purchases and sales will show here, newest first.
+                        </p>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Stock Status</h3>
+                        <div class="status-row">
+                            <span>In Stock</span><strong id="statusInPct">0%</strong>
+                            <div class="status-bar"><span id="statusInBar" class="fill-green"></span></div>
+                        </div>
+                        <div class="status-row">
+                            <span>Low Stock</span><strong id="statusLowPct">0%</strong>
+                            <div class="status-bar"><span id="statusLowBar" class="fill-amber"></span></div>
+                        </div>
+                        <div class="status-row">
+                            <span>Out of Stock</span><strong id="statusOutPct">0%</strong>
+                            <div class="status-bar"><span id="statusOutBar" class="fill-red"></span></div>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- Top sellers -->
+                <section class="panel">
+                    <h3>Top Selling Products</h3>
+                    <div class="top-sellers" id="topSellers"></div>
+                    <p class="empty-state" id="topSellersEmpty">
+                        No sales yet. Your best sellers will appear here once you record sales.
+                    </p>
+                </section>
+
+                <!-- Categories -->
+                <section class="panel" id="categoriesPanel">
+                    <h3>Categories</h3>
+                    <p class="panel-note">Add your own — for example Chainsaws, Chains &amp; Bars, Spare Parts.</p>
+
+                    <form id="categoryForm" class="inline-form">
+                        <input type="text" id="categoryName" placeholder="Category name" required>
+                        <input type="color" id="categoryColour" value="#f26a1b" aria-label="Category colour">
+                        <button type="submit" class="btn-auth inline-btn">Add category</button>
+                    </form>
+
+                    <div class="chip-row" id="categoryChips"></div>
+                    <p class="empty-state" id="categoriesEmpty">No categories yet. Add your first one above.</p>
+                </section>
+
+                <!-- Products -->
+                <section class="panel" id="products">
+                    <h3>Products</h3>
+                    <p class="panel-note">One row per product. Stock updates when you record purchases and sales.</p>
+
+                    <form id="productForm" class="product-form">
+                        <input type="text" id="productSku" placeholder="SKU (e.g. NB-001)">
+                        <input type="text" id="productName" placeholder="Product name" required>
+                        <select id="productCategory" required>
+                            <option value="">Choose category</option>
+                        </select>
+                        <input type="number" id="productCost" placeholder="Cost price (GH₵)" min="0" step="0.01">
+                        <input type="number" id="productPrice" placeholder="Selling price (GH₵)" min="0" step="0.01">
+                        <input type="number" id="productOpeningStock" placeholder="Opening stock" min="0" step="1" value="0">
+                        <input type="number" id="productReorder" placeholder="Reorder point" min="0" step="1" value="5">
+                        <button type="submit" class="btn-auth inline-btn">Add product</button>
+                    </form>
+
+                    <p class="form-error" id="productError" hidden></p>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>SKU</th><th>Product</th><th>Category</th>
+                                <th>Cost</th><th>Price</th><th>Stock</th><th>Status</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="productRows"></tbody>
+                    </table>
+                    <p class="empty-state" id="productsEmpty">
+                        No products yet. Add a category first, then your first chainsaw or spare part.
+                    </p>
+                </section>
+
+                <!-- Record a movement -->
+                <section class="panel" id="movementsPanel">
+                    <h3>Record Purchase / Sale</h3>
+                    <p class="panel-note">Every purchase, sale, return or damage updates stock automatically.</p>
+
+                    <form id="movementForm" class="product-form">
+                        <select id="movementType" required>
+                            <option value="purchase">Purchase (stock in)</option>
+                            <option value="sale">Sale (stock out)</option>
+                            <option value="return">Return (stock in)</option>
+                            <option value="damage">Damaged (stock out)</option>
+                        </select>
+                        <select id="movementProduct" required>
+                            <option value="">Choose product</option>
+                        </select>
+                        <input type="number" id="movementQty" placeholder="Quantity" min="1" step="1" required>
+                        <input type="date" id="movementDate" required>
+                        <button type="submit" class="btn-auth inline-btn">Record movement</button>
+                    </form>
+                    <p class="form-error" id="movementError" hidden></p>
+                </section>
+
+                <!-- Expenses -->
+                <section class="panel" id="expenses">
+                    <h3>Expenses</h3>
+                    <p class="panel-note">Transport, fuel, repairs, rent — money going out that is not stock.</p>
+
+                    <form id="expenseForm" class="product-form">
+                        <input type="text" id="expenseDescription" placeholder="Description" required>
+                        <input type="text" id="expenseCategory" placeholder="Category (e.g. Transport)">
+                        <input type="number" id="expenseAmount" placeholder="Amount (GH₵)" min="0" step="0.01" required>
+                        <input type="date" id="expenseDate" required>
+                        <button type="submit" class="btn-auth inline-btn">Record expense</button>
+                    </form>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Recorded by</th></tr>
+                        </thead>
+                        <tbody id="expenseRows"></tbody>
+                    </table>
+                    <p class="empty-state" id="expensesEmpty">No expenses recorded yet.</p>
+                    <p class="panel-note"><strong>Total expenses:</strong> <span id="expenseTotal">GH₵ 0.00</span></p>
+                </section>
+
+                <!-- Accounts (admin only) -->
+                <section class="panel" id="accounts">
+                    <h3>Accounts</h3>
+                    <p class="panel-note">
+                        Only you can create staff accounts. Give each staff member
+                        the username and password you set here.
+                    </p>
+
+                    <form id="staffForm" class="product-form">
+                        <input type="text" id="staffName" placeholder="Staff full name" required>
+                        <input type="text" id="staffUsername" placeholder="Username" required>
+                        <div class="input-box" style="margin:0">
+                        <input type="password" id="staffPassword" placeholder="Temporary password" required>
+                            <button type="button" class="eye-toggle" data-target="staffPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <button type="submit" class="btn-auth inline-btn">Create staff account</button>
+                    </form>
+                    <p class="form-error" id="staffError" hidden></p>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="accountRows"></tbody>
+                    </table>
+                </section>
+
+                <!-- Reports -->
+                <section class="panel" id="reports">
+                    <h3>Reports</h3>
+                    <p class="panel-note">Calculated live from your products, movements and expenses.</p>
+
+                    <div class="stat-grid" style="margin-top:16px">
+                        <article class="stat-card">
+                            <p>Stock Value (at cost)</p>
+                            <h2 id="reportStockValue">GH₵ 0.00</h2>
+                        </article>
+                        <article class="stat-card">
+                            <p>Sales Revenue</p>
+                            <h2 id="reportRevenue">GH₵ 0.00</h2>
+                        </article>
+                        <article class="stat-card">
+                            <p>Purchase Cost</p>
+                            <h2 id="reportPurchases">GH₵ 0.00</h2>
+                        </article>
+                        <article class="stat-card">
+                            <p>Total Expenses</p>
+                            <h2 id="reportExpenses">GH₵ 0.00</h2>
+                        </article>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Product</th><th>Stock</th><th>Cost</th><th>Price</th><th>Units Sold</th><th>Revenue</th></tr>
+                        </thead>
+                        <tbody id="reportRows"></tbody>
+                    </table>
+                    <p class="empty-state" id="reportEmpty">No products yet, so there is nothing to report.</p>
+                </section>
+
+                <!-- Settings -->
+                <section class="panel" id="settings">
+                    <h3>Settings</h3>
+                    <img src="assets/logo.png" alt="NB Enterprise logo"
+                        style="width:230px;max-width:80%;background:var(--navy);border-radius:14px;padding:14px;margin:12px 0">
+
+                    <form id="settingsForm" class="product-form">
+                        <input type="text" id="settingBusinessName" placeholder="Business name">
+                        <input type="text" id="settingFullName" placeholder="Full business name">
+                        <input type="text" id="settingCurrency" placeholder="Currency (GH₵)">
+                        <input type="number" id="settingDefaultReorder" placeholder="Default reorder point" min="0" step="1">
+                        <button type="submit" class="btn-auth inline-btn">Save settings</button>
+                    </form>
+                    <p class="panel-note" id="settingsSaved" hidden>✓ Settings saved.</p>
+                </section>
+
+                <!-- My Account -->
+                <section class="panel" id="myAccount">
+                    <h3>My Account</h3>
+                    <p class="panel-note">Change your password, or generate a new recovery code.</p>
+
+                    <form id="changePasswordForm" class="product-form">
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="currentPassword" placeholder="Current password" required>
+                            <button type="button" class="eye-toggle" data-target="currentPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="newPassword" placeholder="New password" required>
+                            <button type="button" class="eye-toggle" data-target="newPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <div class="input-box" style="margin:0">
+                            <input type="password" id="confirmPassword" placeholder="Confirm new password" required>
+                            <button type="button" class="eye-toggle" data-target="confirmPassword" aria-label="Show password">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <button type="submit" class="btn-auth inline-btn">Change password</button>
+                    </form>
+                    <p class="form-error" id="changePasswordError" hidden></p>
+                    <p class="panel-note" id="changePasswordSuccess" hidden>✓ Password changed.</p>
+
+                    <hr style="border:none;border-top:1px solid #e6ecfa;margin:22px 0">
+
+                    <p class="panel-note">
+                        Lost your recovery code? Generate a new one. The old code stops working.
+                    </p>
+                    <button type="button" class="btn-auth inline-btn" id="newRecoveryBtn" style="margin-top:12px">
+                        Generate new recovery code
+                    </button>
+                    <div class="code-row" id="newRecoveryRow" hidden>
+                        <code id="newRecoveryCodeText"></code>
+                        <button type="button" class="btn-auth copy-btn" id="copyNewRecoveryBtn">Copy</button>
+                    </div>
+                    <p class="copy-success" id="newCopySuccess" hidden>
+                        ✓ Copied successfully — now paste it somewhere safe.
+                    </p>
+                    <p class="copy-fail" id="newCopyFail" hidden>
+                        Not copied — select the code above and copy it manually.
+                    </p>
+                </section>
+
+            </main>
+        </div>
+
+        <script src="assets/script.js"></script>
+    </body>
+</html>
