@@ -7,6 +7,8 @@ Node.js server and an online Turso (SQLite/libSQL) database.
 
 **Contact:** Call or WhatsApp +233 59 566 5611
 
+**Live Link:** https://nb-enterprise-ims.onrender.com
+
 ## Features
 
 ### Public site
