@@ -1825,3 +1825,173 @@ a {
     max-width: 460px;
     line-height: 1.7;
 }
+
+/* ============================================================
+   Mobile-first layer + scroll reveal
+   Base rules below are the phone layout. min-width queries
+   layer tablet and desktop back on top, so phones no longer
+   load desktop layout and shrink it down.
+   ============================================================ */
+
+/* Scroll reveal: hidden until scrolled into view */
+.reveal {
+    opacity: 0;
+    transform: translateY(34px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.reveal.revealed {
+    opacity: 1;
+    transform: none;
+}
+
+/* Stagger the three feature cards slightly */
+.features article.reveal:nth-child(2) { transition-delay: 0.12s; }
+.features article.reveal:nth-child(3) { transition-delay: 0.24s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}
+
+/* ---- Phone base layout ---- */
+img {
+    max-width: 100%;
+}
+
+.site-header {
+    padding: 12px 5%;
+}
+
+.hero {
+    padding: 44px 6% 40px;
+    text-align: center;
+}
+
+.hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.hero-actions .btn {
+    width: 100%;
+    text-align: center;
+}
+
+.features {
+    grid-template-columns: 1fr;
+    padding: 34px 5%;
+}
+
+.zigzag {
+    padding: 6px 5% 24px;
+    gap: 22px;
+}
+
+.zigzag-row {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 22px;
+}
+
+.zigzag-row.reverse .zigzag-visual {
+    order: 0;
+}
+
+.zigzag-visual,
+.zigzag-img {
+    min-height: 210px;
+}
+
+.about {
+    padding: 20px 6% 44px;
+}
+
+.footer-grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+}
+
+.footer-bottom {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+}
+
+/* Dashboard / staff: single column, tables swipe in panel */
+.panel {
+    overflow-x: auto;
+}
+
+.data-table {
+    min-width: 640px;
+}
+
+.stat-grid,
+.dashboard-grid {
+    grid-template-columns: 1fr;
+}
+
+/* ---- Tablet and up ---- */
+@media (min-width: 761px) {
+    .hero {
+        padding: 64px 6% 56px;
+    }
+
+    .hero-actions {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .hero-actions .btn {
+        width: auto;
+    }
+
+    .features {
+        grid-template-columns: repeat(3, 1fr);
+        padding: 50px 6%;
+    }
+
+    .zigzag {
+        padding: 10px 6% 30px;
+        gap: 34px;
+    }
+
+    .zigzag-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 44px;
+        padding: 34px;
+    }
+
+    .zigzag-row.reverse .zigzag-visual {
+        order: 2;
+    }
+
+    .zigzag-visual,
+    .zigzag-img {
+        min-height: 280px;
+    }
+
+    .footer-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .footer-bottom {
+        flex-direction: row;
+        text-align: left;
+    }
+}
+
+/* ---- Desktop ---- */
+@media (min-width: 1021px) {
+    .footer-grid {
+        grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    }
+
+    .stat-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
