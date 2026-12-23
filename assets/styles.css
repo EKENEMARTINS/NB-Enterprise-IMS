@@ -1791,3 +1791,37 @@ a {
     .bg-circle, .electric-border::before { animation: none; }
     .auth-card { transition: none; }
 }
+/* 404 page */
+.not-found {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 6%;
+    gap: 14px;
+}
+
+.not-found-logo {
+    width: 240px;
+    max-width: 80%;
+}
+
+.not-found-code {
+    font-size: 72px;
+    font-weight: 800;
+    color: var(--orange);
+    line-height: 1;
+}
+
+.not-found h1 {
+    font-size: clamp(24px, 4vw, 34px);
+    color: var(--navy);
+}
+
+.not-found p:not(.not-found-code) {
+    color: var(--muted);
+    max-width: 460px;
+    line-height: 1.7;
+}
