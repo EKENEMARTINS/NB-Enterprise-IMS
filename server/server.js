@@ -1,7 +1,16 @@
+const fs = require('fs');
+const path = require('path');
+
+// Local development: load server/.env if it exists.
+// On a host there is no .env file — variables come from the host.
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath) && process.loadEnvFile) {
+    process.loadEnvFile(envPath);
+}
+
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const cookieSession = require('cookie-session');
-const path = require('path');
 const { db, getOne, getAll, run, initDatabase } = require('./db');
 
 const app = express();
@@ -469,6 +478,15 @@ app.put('/api/settings', requireLogin, requireAdmin, async (req, res) => {
         Number(defaultReorder ?? 5),
     ]);
     res.json({ settings: await getOne('SELECT * FROM settings WHERE id = 1') });
+});
+
+// ---- 404: unknown API calls get JSON, unknown pages get the 404 page ----
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Not found.' });
+});
+
+app.use((req, res) => {
+    res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
 });
 
 // ---- Start: create tables first, then listen ----
