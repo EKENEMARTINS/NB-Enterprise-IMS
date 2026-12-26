@@ -28,6 +28,8 @@ async function run(sql, args = []) {
 }
 
 async function initDatabase() {
+    // Add avatar column to databases created before profile photos existed
+    try { await db.execute('ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
     await db.batch([
         `CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,6 +40,7 @@ async function initDatabase() {
             role TEXT NOT NULL CHECK (role IN ('admin', 'staff')),
             active INTEGER NOT NULL DEFAULT 1,
             recovery_code_hash TEXT,
+            avatar TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`,
         `CREATE TABLE IF NOT EXISTS categories (

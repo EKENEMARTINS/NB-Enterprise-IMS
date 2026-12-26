@@ -16,7 +16,7 @@ const { db, getOne, getAll, run, initDatabase } = require('./db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(cookieSession({
     name: 'nb-session',
     keys: [process.env.SESSION_SECRET || 'change-this-secret-before-hosting'],
@@ -52,6 +52,7 @@ function publicUser(user) {
         email: user.email,
         role: user.role,
         active: Boolean(user.active),
+        avatar: user.avatar || '',
     };
 }
 
@@ -184,6 +185,21 @@ app.post('/api/change-password', requireLogin, async (req, res) => {
         [await bcrypt.hash(newPassword, 12), req.user.id]
     );
     res.json({ ok: true });
+});
+
+// Profile photo: stored as a small data URL on the user row
+app.post('/api/profile-avatar', requireLogin, async (req, res) => {
+    const { avatar } = req.body || {};
+    if (typeof avatar !== 'string' ||
+        !(avatar === '' || avatar.startsWith('data:image/'))) {
+        return res.status(400).json({ error: 'Please choose an image file.' });
+    }
+    if (avatar.length > 1500000) {
+        return res.status(400).json({ error: 'Image is too large. Please choose a smaller photo.' });
+    }
+    await run('UPDATE users SET avatar = ? WHERE id = ?', [avatar, req.user.id]);
+    const user = await getOne('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    res.json({ user: publicUser(user) });
 });
 
 app.post('/api/new-recovery-code', requireLogin, async (req, res) => {
