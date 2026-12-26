@@ -11,6 +11,9 @@
     <body class="app-page">
 
         <aside class="sidebar" id="sidebar">
+            <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Close menu">
+                <i class="bx bx-x"></i>
+            </button>
             <a href="dashboard.html" class="sidebar-brand">
                 <img src="assets/logo.png" alt="NB Enterprise logo">
             </a>
@@ -49,7 +52,7 @@
                     <span class="alert-dot" id="alertDot" hidden></span>
                 </button>
 
-                <div class="user-chip">
+                <div class="user-chip" id="profileBtn" role="button" tabindex="0" aria-label="Open profile menu">
                     <span class="avatar" id="userAvatar">A</span>
                     <div>
                         <strong id="userName">Admin</strong>
@@ -57,6 +60,17 @@
                     </div>
                 </div>
             </header>
+            <div class="dropdown-panel" id="alertsPanel" hidden>
+                <h3>Notifications</h3>
+                <div id="alertsList"></div>
+            </div>
+            <div class="dropdown-panel profile-panel" id="profilePanel" hidden>
+                <h3 id="profileName">Profile</h3>
+                <p id="profileMeta"></p>
+                <a href="#myAccount">My Account</a>
+                <a href="#" id="profileLogout">Logout</a>
+            </div>
+
 
             <main class="dashboard">
                 <div class="welcome-card">
