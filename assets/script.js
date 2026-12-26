@@ -1377,3 +1377,60 @@ if (!reduceMotion) {
         });
     });
 })();
+
+// ---- Profile photo upload ----
+(function () {
+    const input = document.getElementById('avatarInput');
+    const avatarEl = document.getElementById('userAvatar');
+
+    function showAvatar(user) {
+        if (!avatarEl || !user) return;
+        if (user.avatar) {
+            avatarEl.innerHTML = '<img src="' + user.avatar + '" alt="Profile photo">';
+        }
+    }
+    // Show saved photo once the signed-in user loads
+    const wait = setInterval(() => {
+        const user = typeof currentUser === 'function' ? currentUser() : null;
+        if (user) { showAvatar(user); clearInterval(wait); }
+    }, 300);
+    setTimeout(() => clearInterval(wait), 10000);
+
+    if (!input) return;
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            alert('Please choose an image file.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            // Resize to max 256px so the database stays light
+            const img = new Image();
+            img.onload = async () => {
+                const size = Math.min(256, Math.max(img.width, img.height));
+                const scale = size / Math.max(img.width, img.height);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                try {
+                    const data = await api('/api/profile-avatar', {
+                        method: 'POST',
+                        body: { avatar: dataUrl },
+                    });
+                    signedInUser = data.user;
+                    showAvatar(data.user);
+                    alert('Profile photo updated.');
+                } catch (err) {
+                    alert(err.message || 'Could not upload the photo. Please try again.');
+                }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        input.value = '';
+    });
+})();
