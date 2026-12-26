@@ -1285,3 +1285,95 @@ if (!reduceMotion) {
 
     items.forEach((item) => observer.observe(item));
 })();
+
+// ---- Topbar: notifications, profile menu, mobile sidebar ----
+(function () {
+    const sidebar = document.getElementById('sidebar');
+    const closeSidebar = () => sidebar && sidebar.classList.remove('open');
+
+    const closeBtn = document.getElementById('sidebarClose');
+    if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+
+    // Selecting any menu item collapses the sidebar on mobile
+    document.querySelectorAll('.sidebar-nav a').forEach((link) => {
+        link.addEventListener('click', closeSidebar);
+    });
+
+    const alertsBtn = document.getElementById('alertsBtn');
+    const alertsPanel = document.getElementById('alertsPanel');
+    const profileBtn = document.getElementById('profileBtn');
+    const profilePanel = document.getElementById('profilePanel');
+
+    function renderAlerts() {
+        const list = document.getElementById('alertsList');
+        if (!list) return;
+        const items = (state.products || []).filter(
+            (p) => Number(p.stock) <= Number(p.reorder_point)
+        );
+        if (!items.length) {
+            list.innerHTML = '<p class="alert-empty">No notifications. Stock levels are fine.</p>';
+            return;
+        }
+        list.innerHTML = items.map((p) => {
+            const out = Number(p.stock) === 0;
+            return '<div class="alert-item"><strong>' +
+                (out ? 'Out of stock' : 'Low stock') + ': ' + p.name + '</strong>' +
+                Number(p.stock) + ' remaining (reorder point ' + Number(p.reorder_point) + ')</div>';
+        }).join('');
+    }
+
+    function toggle(panel, other) {
+        if (!panel) return;
+        const opening = panel.hidden;
+        if (other) other.hidden = true;
+        panel.hidden = !opening;
+        return opening;
+    }
+
+    if (alertsBtn) {
+        alertsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (toggle(alertsPanel, profilePanel)) renderAlerts();
+        });
+    }
+
+    if (profileBtn) {
+        const openProfile = (e) => {
+            e.stopPropagation();
+            if (toggle(profilePanel, alertsPanel)) {
+                const user = currentUser();
+                if (user) {
+                    document.getElementById('profileName').textContent = user.name;
+                    document.getElementById('profileMeta').textContent =
+                        '@' + user.username + ' · ' +
+                        (user.role === 'admin' ? 'Administrator' : 'Staff');
+                }
+            }
+        };
+        profileBtn.addEventListener('click', openProfile);
+        profileBtn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') openProfile(e);
+        });
+    }
+
+    const profileLogout = document.getElementById('profileLogout');
+    if (profileLogout) {
+        profileLogout.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('logoutLink').click();
+        });
+    }
+
+    // Clicking anywhere else closes the dropdowns and the sidebar
+    document.addEventListener('click', (e) => {
+        const menuBtn = document.getElementById('menuBtn');
+        if (sidebar && sidebar.classList.contains('open') &&
+            !sidebar.contains(e.target) &&
+            !(menuBtn && menuBtn.contains(e.target))) {
+            closeSidebar();
+        }
+        [alertsPanel, profilePanel].forEach((panel) => {
+            if (panel && !panel.hidden && !panel.contains(e.target)) panel.hidden = true;
+        });
+    });
+})();
