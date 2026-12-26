@@ -1434,3 +1434,33 @@ if (!reduceMotion) {
         input.value = '';
     });
 })();
+
+// ---- Profile details in My Account ----
+(function () {
+    function fillProfileDetails() {
+        const user = typeof currentUser === 'function' ? currentUser() : null;
+        const box = document.getElementById('profileDetails');
+        if (!user || !box) return false;
+        document.getElementById('profileDetailsName').textContent = user.name;
+        document.getElementById('profileDetailsMeta').textContent =
+            '@' + user.username + ' · ' +
+            (user.role === 'admin' ? 'Administrator' : 'Staff');
+        document.getElementById('profileDetailsEmail').textContent =
+            user.email ? user.email : 'No email on file';
+        document.getElementById('profileDetailsStatus').textContent =
+            user.active ? 'Active' : 'Deactivated';
+        const avatar = document.getElementById('profileDetailsAvatar');
+        if (user.avatar) {
+            avatar.innerHTML = '<img src="' + user.avatar + '" alt="Profile photo">';
+        } else {
+            avatar.textContent = (user.name || 'U').trim().charAt(0).toUpperCase();
+        }
+        return true;
+    }
+    const wait = setInterval(() => { if (fillProfileDetails()) clearInterval(wait); }, 300);
+    setTimeout(() => clearInterval(wait), 10000);
+    // Refresh details each time My Account is opened from the profile menu
+    document.querySelectorAll('a[href="#myAccount"]').forEach((link) => {
+        link.addEventListener('click', fillProfileDetails);
+    });
+})();

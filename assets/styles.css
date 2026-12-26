@@ -2084,3 +2084,32 @@ img {
     background: rgba(220, 38, 38, 0.10);
     color: #b91c1c;
 }
+
+/* Profile details card in My Account */
+.profile-details {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    background: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(242, 106, 27, 0.08));
+    border: 1px solid #e5e9f2;
+    border-radius: 16px;
+    padding: 18px;
+    margin: 14px 0 20px;
+}
+.profile-details-avatar {
+    width: 76px;
+    height: 76px;
+    font-size: 30px;
+    flex-shrink: 0;
+}
+.profile-details strong { font-size: 19px; color: #0a2150; }
+.profile-details p { margin: 3px 0; color: #64748b; font-size: 14px; }
+.status-pill {
+    display: inline-block;
+    background: rgba(22, 163, 74, 0.12);
+    color: #15803d;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
