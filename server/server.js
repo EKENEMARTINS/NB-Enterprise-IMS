@@ -17,7 +17,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '2mb' }));
-if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+if (!process.env.SESSION_SECRET && (process.env.NODE_ENV === 'production' || process.env.RENDER)) {
     console.error('SESSION_SECRET must be set in production. Refusing to start.');
     process.exit(1);
 }
@@ -37,7 +37,7 @@ app.use(cookieSession({
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER),
 }));
 
 // Serve the website files from the project root
