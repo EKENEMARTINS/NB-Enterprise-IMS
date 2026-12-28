@@ -1718,10 +1718,18 @@ renderProducts = function () {
 
     // Dark mode (remembered)
     const toggle = document.getElementById('themeToggle');
+    function syncThemeIcon() {
+        if (!toggle) return;
+        const dark = document.body.classList.contains('dark-mode');
+        toggle.innerHTML = dark ? '<i class="bx bx-sun"></i>' : '<i class="bx bx-moon"></i>';
+        toggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
     if (localStorage.getItem('nb-theme') === 'dark') document.body.classList.add('dark-mode');
+    syncThemeIcon();
     if (toggle) toggle.addEventListener('click', () => {
         const dark = document.body.classList.toggle('dark-mode');
         localStorage.setItem('nb-theme', dark ? 'dark' : 'light');
+        syncThemeIcon();
     });
 
     // Audit log
