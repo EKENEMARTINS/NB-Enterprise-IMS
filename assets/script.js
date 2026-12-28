@@ -378,14 +378,14 @@ function renderCategories() {
 
     chips.innerHTML = categories.map((category) => `
         <span class="category-chip">
-        <span class="dot" style="background:${category.colour}"></span>
+        <span class="dot" style="background:${/^#[0-9a-fA-F]{3,8}$/.test(category.colour||'') ? category.colour : '#f26a1b'}"></span>
         ${escapeHtml(category.name)}
         <button type="button" data-delete-category="${category.id}" aria-label="Delete ${escapeHtml(category.name)}">×</button>
         </span>
     `).join('');
 
     select.innerHTML = '<option value="">Choose category</option>' +
-        categories.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+        categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
 
     chips.querySelectorAll('[data-delete-category]').forEach((button) => {
         button.addEventListener('click', async () => {
@@ -415,7 +415,7 @@ function renderProducts() {
         <tr>
             <td>${escapeHtml(product.sku)}</td>
                 <td>${escapeHtml(product.name)}</td>
-                <td>${category ? category.name : '—'}</td>
+                <td>${category ? escapeHtml(category.name) : '—'}</td>
                 <td>GH₵ ${Number(product.cost).toFixed(2)}</td>
                 <td>GH₵ ${Number(product.price).toFixed(2)}</td>
                 <td>${product.stock}</td>
@@ -769,8 +769,8 @@ function drawCategoryChart() {
 
     legend.innerHTML = slices.map((slice) => `
         <li>
-        <span><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${slice.colour}"></span>
-        ${slice.name}</span>
+        <span><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${/^#[0-9a-fA-F]{3,8}$/.test(slice.colour||'') ? slice.colour : '#f26a1b'}"></span>
+        ${escapeHtml(slice.name)}</span>
         <strong>${Math.round(slice.units / total * 100)}%</strong>
         </li>
     `).join('');
@@ -803,7 +803,7 @@ function renderTopSellers() {
 
     container.innerHTML = top.map((entry) => `
         <article class="top-seller-card">
-            <h4>${entry.product.name}</h4>
+            <h4>${escapeHtml(entry.product.name)}</h4>
             <p>Sold: ${entry.sold}</p>
             <p>GH₵ ${(entry.sold * Number(entry.product.price)).toFixed(2)} revenue</p>
         </article>
@@ -937,7 +937,7 @@ function renderStaffPage() {
         return `
         <tr>
             <td>${escapeHtml(product.name)}</td>
-            <td>${category ? category.name : '—'}</td>
+            <td>${category ? escapeHtml(category.name) : '—'}</td>
             <td>GH₵ ${Number(product.price).toFixed(2)}</td>
             <td><strong>${product.stock}</strong></td>
             <td><span class="pill ${status.pill}">${status.label}</span></td>

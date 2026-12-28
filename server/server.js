@@ -581,6 +581,9 @@ app.post('/api/logout-everywhere', requireLogin, async (req, res) => {
 
 // ---- 2FA setup, customers, product images, ranged reports ----
 app.post('/api/2fa/setup', requireLogin, async (req, res) => {
+    if (req.user.totp_secret && !totpValid(req.user.totp_secret, req.body.code)) {
+        return res.status(401).json({ error: 'Enter your current authenticator code to replace 2FA.' });
+    }
     const secret = base32Encode(crypto.randomBytes(20));
     await run('UPDATE users SET totp_secret = ? WHERE id = ?', [secret, req.user.id]);
     await audit(req, '2fa.enable', req.user.username);
