@@ -47,6 +47,7 @@
                     <input type="search" id="globalSearch" placeholder="Search products, SKU, or category...">
                 </div>
 
+                <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle dark mode"><i class="bx bx-moon"></i></button>
                 <button type="button" class="icon-btn" id="alertsBtn" aria-label="Stock alerts">
                     <i class="bx bx-bell"></i>
                     <span class="alert-dot" id="alertDot" hidden></span>
@@ -207,6 +208,24 @@
                         Load organised product list
                     </button>
                     <p class="panel-note" id="seedPartsNote" hidden></p>
+                    <div class="product-tools">
+                        <select id="productCategoryFilter"><option value="">All categories</option></select>
+                        <select id="productSort">
+                            <option value="name">Sort: Name</option>
+                            <option value="stock">Sort: Stock</option>
+                            <option value="price">Sort: Price</option>
+                        </select>
+                        <button type="button" class="btn-auth inline-btn" id="bulkSaveBtn">Save all price/stock edits</button>
+                        <button type="button" class="btn-auth inline-btn" id="exportCsvBtn">Export CSV</button>
+                        <label class="btn-auth inline-btn" for="importCsvInput">Import CSV</label>
+                        <input type="file" id="importCsvInput" accept=".csv" hidden>
+                    </div>
+                    <p class="panel-note">Tip: type directly in the Cost, Price and Stock boxes, then click “Save all price/stock edits”. Use the top search to filter.</p>
+                    <div class="product-pager">
+                        <button type="button" id="productsPrev">← Prev</button>
+                        <span id="productsPageInfo"></span>
+                        <button type="button" id="productsNext">Next →</button>
+                    </div>
 
                     <table class="data-table">
                         <thead>
@@ -330,6 +349,12 @@
                 </section>
 
                 <!-- Settings -->
+                <section class="panel" id="auditPanel">
+                    <h3>Activity Log</h3>
+                    <p class="panel-note">Recent important actions on this dashboard.</p>
+                    <div id="auditList"><p class="empty-state">No activity recorded yet.</p></div>
+                </section>
+
                 <section class="panel" id="settings">
                     <h3>Settings</h3>
                     <img src="assets/logo.png" alt="NB Enterprise logo"

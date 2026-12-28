@@ -2194,3 +2194,15 @@ img {
     background: linear-gradient(135deg, #dc2626, #f26a1b);
     color: #fff;
 }
+
+/* Product tools, pager, dark mode */
+.product-tools { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; align-items:center; }
+.product-tools select { padding:10px; border-radius:10px; border:1px solid #dbe2ef; }
+.product-pager { display:flex; gap:14px; align-items:center; margin:10px 0; }
+.product-pager button { padding:8px 14px; border:none; border-radius:10px; background:#eef1f7; cursor:pointer; font-weight:700; }
+.inline-edit { width:90px; padding:6px; border:1px solid #dbe2ef; border-radius:8px; }
+body.dark-mode { background:#0b1220; color:#e5eaf5; }
+body.dark-mode .panel, body.dark-mode .stat-card, body.dark-mode .topbar { background:#131c2e; color:#e5eaf5; }
+body.dark-mode .data-table th, body.dark-mode .data-table td { border-color:#26324a; color:#e5eaf5; }
+body.dark-mode input, body.dark-mode select { background:#0f1729; color:#e5eaf5; border-color:#26324a; }
+body.dark-mode .panel-note, body.dark-mode .empty-state { color:#9fb0cc; }

@@ -30,6 +30,8 @@ async function run(sql, args = []) {
 async function initDatabase() {
     // Add avatar column to databases created before profile photos existed
     try { await db.execute('ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
+    try { await db.execute('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already exists */ }
+    try { await db.execute('ALTER TABLE movements ADD COLUMN customer TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
     await db.batch([
         `CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,6 +77,13 @@ async function initDatabase() {
             amount REAL NOT NULL,
             date TEXT NOT NULL,
             recorded_by TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            detail TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`,
         `CREATE TABLE IF NOT EXISTS settings (

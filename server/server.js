@@ -77,12 +77,20 @@ function publicUser(user) {
 }
 
 // Guard: only signed-in, active users pass
+async function audit(req, action, detail) {
+    try {
+        await run('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)',
+            [req.user ? req.user.name : 'system', action, detail || '']);
+    } catch (e) { /* audit must never break the request */ }
+}
+
 async function requireLogin(req, res, next) {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Please log in first.' });
     }
     const user = await getOne('SELECT * FROM users WHERE id = ?', [req.session.userId]);
-    if (!user || !user.active) {
+    if (!user || !user.active ||
+        Number(req.session.sessionVersion || 0) !== Number(user.session_version || 0)) {
         req.session = null;
         return res.status(401).json({ error: 'Please log in first.' });
     }
@@ -185,6 +193,7 @@ app.post('/api/login', async (req, res) => {
 
     clearFailures(req, username);
     req.session.userId = Number(user.id);
+    req.session.sessionVersion = Number(user.session_version || 0);
     res.json({ user: publicUser(user) });
 });
 
@@ -419,6 +428,7 @@ app.post('/api/products', requireLogin, requireAdmin, async (req, res) => {
 });
 
 app.delete('/api/products/:id', requireLogin, requireAdmin, async (req, res) => {
+    await audit(req, 'product.delete', 'id ' + req.params.id);
     await db.batch([
         { sql: 'DELETE FROM movements WHERE product_id = ?', args: [req.params.id] },
         { sql: 'DELETE FROM products WHERE id = ?', args: [req.params.id] },
@@ -471,6 +481,60 @@ app.post('/api/seed-parts', requireLogin, requireAdmin, async (req, res) => {
         categoriesRemoved++;
     }
     res.json({ categoriesAdded, productsAdded, categoriesRemoved });
+});
+
+
+// ---- Product edit, bulk update, audit log, logout everywhere ----
+app.patch('/api/products/:id', requireLogin, requireAdmin, async (req, res) => {
+    const { sku, name, categoryId, cost, price, stock, reorderPoint } = req.body;
+    const product = await getOne('SELECT * FROM products WHERE id = ?', [req.params.id]);
+    if (!product) return res.status(404).json({ error: 'Product not found.' });
+    try {
+        await run(
+            'UPDATE products SET sku = ?, name = ?, category_id = ?, cost = ?, price = ?, stock = ?, reorder_point = ? WHERE id = ?',
+            [
+                (sku || product.sku).trim(),
+                (name || product.name).trim(),
+                categoryId ?? product.category_id,
+                Number(cost ?? product.cost),
+                Number(price ?? product.price),
+                Number(stock ?? product.stock),
+                Number(reorderPoint ?? product.reorder_point),
+                req.params.id,
+            ]
+        );
+    } catch (e) {
+        return res.status(409).json({ error: 'That SKU is already used by another product.' });
+    }
+    await audit(req, 'product.edit', product.name);
+    res.json({ ok: true });
+});
+
+app.post('/api/products/bulk', requireLogin, requireAdmin, async (req, res) => {
+    const rows = Array.isArray(req.body.rows) ? req.body.rows.slice(0, 500) : [];
+    let updated = 0;
+    for (const row of rows) {
+        if (!row.id) continue;
+        await run(
+            'UPDATE products SET cost = ?, price = ?, stock = ?, reorder_point = ? WHERE id = ?',
+            [Number(row.cost) || 0, Number(row.price) || 0, Number(row.stock) || 0,
+             Number(row.reorderPoint) || 5, row.id]
+        );
+        updated++;
+    }
+    await audit(req, 'product.bulk', updated + ' products');
+    res.json({ updated });
+});
+
+app.get('/api/audit-log', requireLogin, requireAdmin, async (req, res) => {
+    const entries = await getAll('SELECT * FROM audit_log ORDER BY id DESC LIMIT 100');
+    res.json({ entries });
+});
+
+app.post('/api/logout-everywhere', requireLogin, async (req, res) => {
+    await run('UPDATE users SET session_version = session_version + 1 WHERE id = ?', [req.user.id]);
+    req.session = null;
+    res.json({ ok: true });
 });
 
 // ---- Movements ----

@@ -1571,3 +1571,168 @@ if (!reduceMotion) {
     new MutationObserver(syncIcon).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
     syncIcon();
 })();
+
+// ---- Product search, filter, sort, pagination, edit, bulk, CSV, dark mode, audit ----
+let productPage = 1;
+const PRODUCTS_PER_PAGE = 25;
+function productSearchTerm() {
+    const el = document.getElementById('globalSearch');
+    return el ? el.value.trim().toLowerCase() : '';
+}
+const originalRenderProducts = renderProducts;
+renderProducts = function () {
+    const rows = document.getElementById('productRows');
+    if (!rows) return;
+    const term = productSearchTerm();
+    const catFilter = document.getElementById('productCategoryFilter');
+    const sortSel = document.getElementById('productSort');
+    if (catFilter && catFilter.options.length <= 1 && state.categories.length) {
+        catFilter.innerHTML = '<option value="">All categories</option>' +
+            state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    }
+    let list = state.products.filter((p) => {
+        const cat = state.categories.find((c) => c.id === p.category_id);
+        const hay = (p.name + ' ' + p.sku + ' ' + (cat ? cat.name : '')).toLowerCase();
+        return (!term || hay.includes(term)) &&
+            (!catFilter || !catFilter.value || String(p.category_id) === catFilter.value);
+    });
+    const sortBy = sortSel ? sortSel.value : 'name';
+    list.sort((a, b) => sortBy === 'stock' ? a.stock - b.stock
+        : sortBy === 'price' ? a.price - b.price
+        : a.name.localeCompare(b.name));
+    const pages = Math.max(1, Math.ceil(list.length / PRODUCTS_PER_PAGE));
+    if (productPage > pages) productPage = pages;
+    const pageItems = list.slice((productPage - 1) * PRODUCTS_PER_PAGE, productPage * PRODUCTS_PER_PAGE);
+    document.getElementById('productsEmpty').hidden = list.length > 0;
+    const info = document.getElementById('productsPageInfo');
+    if (info) info.textContent = 'Page ' + productPage + ' of ' + pages + ' (' + list.length + ' products)';
+    rows.innerHTML = pageItems.map((product) => {
+        const category = state.categories.find((c) => c.id === product.category_id);
+        const status = productStatus(product);
+        return `<tr>
+            <td>${escapeHtml(product.sku)}</td>
+            <td>${escapeHtml(product.name)}</td>
+            <td>${category ? escapeHtml(category.name) : '—'}</td>
+            <td><input class="inline-edit" type="number" min="0" step="0.01" value="${Number(product.cost)}" data-bulk="cost" data-id="${product.id}"></td>
+            <td><input class="inline-edit" type="number" min="0" step="0.01" value="${Number(product.price)}" data-bulk="price" data-id="${product.id}"></td>
+            <td><input class="inline-edit" type="number" min="0" step="1" value="${product.stock}" data-bulk="stock" data-id="${product.id}"></td>
+            <td><span class="pill ${status.pill}">${status.label}</span></td>
+            <td>
+                <button type="button" data-edit-product="${product.id}">Edit</button>
+                <button type="button" data-delete-product="${product.id}" aria-label="Delete ${escapeHtml(product.name)}">×</button>
+            </td>
+        </tr>`;
+    }).join('');
+    rows.querySelectorAll('[data-delete-product]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            if (!confirm('Delete this product and its movement history?')) return;
+            await api(`/api/products/${button.dataset.deleteProduct}`, { method: 'DELETE' });
+            await refreshAll();
+        });
+    });
+    rows.querySelectorAll('[data-edit-product]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const p = state.products.find((x) => String(x.id) === button.dataset.editProduct);
+            if (!p) return;
+            const name = prompt('Product name:', p.name); if (name === null) return;
+            const sku = prompt('SKU:', p.sku); if (sku === null) return;
+            const reorder = prompt('Reorder point:', p.reorder_point); if (reorder === null) return;
+            try {
+                await api(`/api/products/${p.id}`, { method: 'PATCH',
+                    body: { name, sku, reorderPoint: Number(reorder) } });
+                await refreshAll();
+            } catch (err) { alert(err.message); }
+        });
+    });
+};
+(function () {
+    const search = document.getElementById('globalSearch');
+    if (search) search.addEventListener('input', () => { productPage = 1; renderProducts(); });
+    ['productCategoryFilter', 'productSort'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => { productPage = 1; renderProducts(); });
+    });
+    const prev = document.getElementById('productsPrev');
+    const next = document.getElementById('productsNext');
+    if (prev) prev.addEventListener('click', () => { if (productPage > 1) { productPage--; renderProducts(); } });
+    if (next) next.addEventListener('click', () => { productPage++; renderProducts(); });
+
+    const bulkBtn = document.getElementById('bulkSaveBtn');
+    if (bulkBtn) bulkBtn.addEventListener('click', async () => {
+        const byId = {};
+        document.querySelectorAll('[data-bulk]').forEach((input) => {
+            byId[input.dataset.id] = byId[input.dataset.id] || { id: Number(input.dataset.id) };
+            byId[input.dataset.id][input.dataset.bulk] = Number(input.value) || 0;
+        });
+        const rows = Object.values(byId).map((r) => {
+            const p = state.products.find((x) => x.id === r.id);
+            return { ...r, reorderPoint: p ? p.reorder_point : 5 };
+        });
+        bulkBtn.disabled = true;
+        try {
+            const data = await api('/api/products/bulk', { method: 'POST', body: { rows } });
+            alert('Saved ' + data.updated + ' products on this page.');
+            await refreshAll();
+        } catch (err) { alert(err.message); }
+        bulkBtn.disabled = false;
+    });
+
+    const exportBtn = document.getElementById('exportCsvBtn');
+    if (exportBtn) exportBtn.addEventListener('click', () => {
+        const lines = ['sku,name,category,cost,price,stock,reorder_point'];
+        state.products.forEach((p) => {
+            const cat = state.categories.find((c) => c.id === p.category_id);
+            lines.push([p.sku, '"' + p.name.replace(/"/g, '""') + '"',
+                cat ? '"' + cat.name.replace(/"/g, '""') + '"' : '',
+                p.cost, p.price, p.stock, p.reorder_point].join(','));
+        });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+        a.download = 'nb-enterprise-products.csv';
+        a.click();
+    });
+
+    const importInput = document.getElementById('importCsvInput');
+    if (importInput) importInput.addEventListener('change', async () => {
+        const file = importInput.files[0];
+        if (!file) return;
+        const text = await file.text();
+        const rows = [];
+        text.split(/\r?\n/).slice(1).forEach((line) => {
+            const parts = line.match(/(".*?"|[^,]+)(?=,|$)/g);
+            if (!parts || parts.length < 6) return;
+            const sku = parts[0].replace(/"/g, '').trim();
+            const p = state.products.find((x) => x.sku === sku);
+            if (p) rows.push({ id: p.id, cost: Number(parts[3]) || 0,
+                price: Number(parts[4]) || 0, stock: Number(parts[5]) || 0,
+                reorderPoint: Number(parts[6]) || p.reorder_point });
+        });
+        if (!rows.length) { alert('No matching SKUs found in that CSV.'); return; }
+        const data = await api('/api/products/bulk', { method: 'POST', body: { rows } });
+        alert('Imported prices/stock for ' + data.updated + ' products.');
+        await refreshAll();
+    });
+
+    // Dark mode (remembered)
+    const toggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('nb-theme') === 'dark') document.body.classList.add('dark-mode');
+    if (toggle) toggle.addEventListener('click', () => {
+        const dark = document.body.classList.toggle('dark-mode');
+        localStorage.setItem('nb-theme', dark ? 'dark' : 'light');
+    });
+
+    // Audit log
+    const auditList = document.getElementById('auditList');
+    if (auditList) {
+        setTimeout(async () => {
+            try {
+                const data = await api('/api/audit-log');
+                if (data.entries.length) {
+                    auditList.innerHTML = data.entries.map((e) =>
+                        `<p class="panel-note">${escapeHtml(e.created_at)} — <strong>${escapeHtml(e.actor)}</strong> ${escapeHtml(e.action)} ${escapeHtml(e.detail)}</p>`
+                    ).join('');
+                }
+            } catch (err) { /* admin only */ }
+        }, 800);
+    }
+})();
