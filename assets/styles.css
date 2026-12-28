@@ -2146,3 +2146,12 @@ img {
 @media (prefers-reduced-motion: reduce) {
     .back-to-top { transition: none; }
 }
+
+/* Dropdowns stay pinned under the sticky topbar while scrolling */
+.dropdown-panel {
+    position: fixed;
+    top: 84px;
+    right: 22px;
+    max-height: calc(100vh - 104px);
+    overflow-y: auto;
+}
