@@ -1536,9 +1536,9 @@ if (!reduceMotion) {
             const data = await api('/api/seed-parts', { method: 'POST' });
             const note = document.getElementById('seedPartsNote');
             note.hidden = false;
-            note.textContent = data.productsAdded > 0
+            note.textContent = data.productsAdded > 0 || data.categoriesRemoved > 0
                 ? '✓ ' + data.productsAdded + ' products loaded in ' + data.categoriesAdded + ' new categories. Now add prices and stock.'
-                : '✓ Product list already loaded — nothing new to add.';
+                : '✓ Done — old empty categories cleaned up.';
             await refreshAll();
         } catch (err) {
             alert(err.message || 'Could not load the parts list.');

@@ -401,7 +401,21 @@ app.post('/api/seed-parts', requireLogin, requireAdmin, async (req, res) => {
             productsAdded++;
         }
     }
-    res.json({ categoriesAdded, productsAdded });
+
+    // Remove old loader categories that hold no products
+    const OLD_CATEGORIES = ["Case", "Crank shaft", "Head", "Flywheel", "Magneto plate", "Starter", "Fan", "Carburettor", "Side cover", "Clutch", "Star", "Sprocket drum", "Back handle", "Long support", "Top cover", "Oil pump", "Down plate", "Exhaust pipe", "Oil tank", "Fork", "Steer", "Top bearing", "Clutch / Sprocket bearing", "Bar plate", "Flywheel key", "Oil seal", "Petrol filter", "Adjustment screw", "Stopper wire", "17 stud", "Bar nut", "Cooling plate", "Oil seal cover", "Clutch plate", "Plug cup", "Short pole", "Steer clip (2)", "Petrol tank cover", "Steer bolt", "Plug cup spring", "Flywheel bushing", "Allen bolt (4)", "Left & right nut", "Carb stud (2)", "Oil filter", "Gas bar", "Head gasket", "Oil tank gasket", "Centre gasket", "Down plate gasket", "Exhaust gasket", "Carb gasket", "Exhaust bracket", "Fibre (2)", "Carb mouth", "Carb seat", "8 screws", "8 bolt & nut (4)", "10 bolt & nut (10)", "10 screw (10)", "6 screw (2)", "Petrol pipe", "Plug", "Carb shaft screws", "Bar", "Chain", "Plug spanner", "Allen spanner", "8-10 spanner", "Screwdriver", "8-10 Tee", "Spare Parts", "Chains & Bars", "Tools & Accessories"];
+    let categoriesRemoved = 0;
+    for (const oldName of OLD_CATEGORIES) {
+        if (CATALOGUE[oldName]) continue;
+        const old = await getOne('SELECT * FROM categories WHERE name = ?', [oldName]);
+        if (!old) continue;
+        const left = await getOne('SELECT COUNT(*) AS n FROM products WHERE category_id = ?', [old.id]);
+        if (Number(left.n) === 0) {
+            await run('DELETE FROM categories WHERE id = ?', [old.id]);
+            categoriesRemoved++;
+        }
+    }
+    res.json({ categoriesAdded, productsAdded, categoriesRemoved });
 });
 
 // ---- Movements ----
