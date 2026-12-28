@@ -643,6 +643,23 @@ app.get('/api/reports/range', requireLogin, requireAdmin, async (req, res) => {
     });
 });
 
+
+// ---- Suppliers ----
+app.get('/api/suppliers', requireLogin, requireAdmin, async (req, res) => {
+    res.json({ suppliers: await getAll('SELECT * FROM suppliers ORDER BY name') });
+});
+app.post('/api/suppliers', requireLogin, requireAdmin, async (req, res) => {
+    const { name, phone } = req.body;
+    if (!name || !name.trim()) return res.status(400).json({ error: 'Supplier name is required.' });
+    await run('INSERT INTO suppliers (name, phone) VALUES (?, ?)', [name.trim(), (phone || '').trim()]);
+    await audit(req, 'supplier.add', name.trim());
+    res.json({ ok: true });
+});
+app.delete('/api/suppliers/:id', requireLogin, requireAdmin, async (req, res) => {
+    await run('DELETE FROM suppliers WHERE id = ?', [req.params.id]);
+    res.json({ ok: true });
+});
+
 // ---- Movements ----
 const STOCK_EFFECT = { purchase: 1, return: 1, sale: -1, damage: -1 };
 

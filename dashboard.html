@@ -242,6 +242,35 @@
                 </section>
 
                 <!-- Record a movement -->
+                
+                <section class="panel" id="inventory">
+                    <h3>Inventory</h3>
+                    <p class="panel-note">Current stock levels across all products.</p>
+                    <div id="inventoryList"></div>
+                </section>
+
+                <section class="panel" id="purchase">
+                    <h3>Purchases</h3>
+                    <p class="panel-note">Stock-in history. Record new purchases in “Record Purchase / Sale” below.</p>
+                    <div id="purchaseList"></div>
+                </section>
+
+                <section class="panel" id="sales">
+                    <h3>Sales</h3>
+                    <p class="panel-note">Sales history. Record new sales in “Record Purchase / Sale” below.</p>
+                    <div id="salesList"></div>
+                </section>
+
+                <section class="panel" id="suppliers">
+                    <h3>Suppliers</h3>
+                    <form id="supplierForm" class="product-form">
+                        <input type="text" id="supplierName" placeholder="Supplier name" required>
+                        <input type="tel" id="supplierPhone" placeholder="Phone / WhatsApp">
+                        <button type="submit" class="btn-auth inline-btn">Add supplier</button>
+                    </form>
+                    <div id="supplierList"></div>
+                </section>
+
                 <section class="panel" id="movementsPanel">
                     <h3>Record Purchase / Sale</h3>
                     <p class="panel-note">Every purchase, sale, return or damage updates stock automatically.</p>

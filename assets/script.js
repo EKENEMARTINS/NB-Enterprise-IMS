@@ -1841,3 +1841,57 @@ renderProducts = function () {
         }
     }, 1200);
 })();
+
+// ---- Inventory, Purchases, Sales, Suppliers sections ----
+(function () {
+    function movementRows(type) {
+        const list = (state.movements || []).filter((m) => m.type === type);
+        if (!list.length) return '<p class="empty-state">Nothing recorded yet.</p>';
+        return list.slice(0, 50).map((m) =>
+            `<p class="panel-note">${escapeHtml(m.date)} — <strong>${escapeHtml(m.product_name || '')}</strong> × ${m.quantity} · GH₵ ${(m.quantity * m.unit_price).toFixed(2)} · by ${escapeHtml(m.recorded_by)}</p>`
+        ).join('');
+    }
+    async function loadSuppliers() {
+        const list = document.getElementById('supplierList');
+        if (!list) return;
+        try {
+            const data = await api('/api/suppliers');
+            list.innerHTML = data.suppliers.length
+                ? data.suppliers.map((s) => `<p class="panel-note"><strong>${escapeHtml(s.name)}</strong> ${escapeHtml(s.phone || '')}
+                    <button type="button" data-delete-supplier="${s.id}">×</button></p>`).join('')
+                : '<p class="empty-state">No suppliers yet. Add your first supplier above.</p>';
+            list.querySelectorAll('[data-delete-supplier]').forEach((b) =>
+                b.addEventListener('click', async () => {
+                    if (!confirm('Delete this supplier?')) return;
+                    await api(`/api/suppliers/${b.dataset.deleteSupplier}`, { method: 'DELETE' });
+                    loadSuppliers();
+                }));
+        } catch (err) { /* admin only */ }
+    }
+    function fillSections() {
+        const inv = document.getElementById('inventoryList');
+        if (inv && state.products) {
+            inv.innerHTML = state.products.length
+                ? state.products.map((p) => {
+                    const status = productStatus(p);
+                    return `<p class="panel-note"><strong>${escapeHtml(p.name)}</strong> — ${p.stock} in stock · <span class="pill ${status.pill}">${status.label}</span></p>`;
+                }).join('')
+                : '<p class="empty-state">No products yet.</p>';
+        }
+        const pur = document.getElementById('purchaseList');
+        if (pur) pur.innerHTML = movementRows('purchase');
+        const sal = document.getElementById('salesList');
+        if (sal) sal.innerHTML = movementRows('sale');
+    }
+    const form = document.getElementById('supplierForm');
+    if (form) form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await api('/api/suppliers', { method: 'POST', body: {
+            name: document.getElementById('supplierName').value,
+            phone: document.getElementById('supplierPhone').value } });
+        form.reset(); loadSuppliers();
+    });
+    setTimeout(() => { fillSections(); loadSuppliers(); }, 1000);
+    document.querySelectorAll('.sidebar-nav a').forEach((a) =>
+        a.addEventListener('click', () => setTimeout(fillSections, 100)));
+})();
