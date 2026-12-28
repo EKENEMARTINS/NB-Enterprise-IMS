@@ -19,8 +19,10 @@ Node.js server and an online Turso (SQLite/libSQL) database.
 - Glassy button hovers, click ripple effect and a mouse-follow hero glow
   (both respect `prefers-reduced-motion`)
 - Custom 404 page for unknown addresses
-- Responsive layout for phones, tablets and desktop; wide dashboard
-  tables scroll sideways inside their panel on small screens
+- Responsive, mobile-first layout for phones, tablets and desktop, with
+  scroll-reveal homepage sections; wide dashboard tables scroll sideways
+  inside their panel on small screens
+- Back-to-top button on the homepage and both dashboards
 
 ### Accounts and security
 
@@ -41,6 +43,9 @@ Node.js server and an online Turso (SQLite/libSQL) database.
   httpOnly cookies; role checks are enforced on the server
 - Deactivating a staff account blocks sign-in while keeping their sales
   and expense history; deleting removes the account permanently
+- Profile menu with per-user profile photo upload and My Account profile
+  details; logging out asks for confirmation first
+- Backend files under `/server` are never served as static files
 
 ### Admin dashboard
 
@@ -60,6 +65,13 @@ Node.js server and an online Turso (SQLite/libSQL) database.
   reorder point)
 - Account management: create staff, activate/deactivate, reset
   passwords, delete accounts
+- Bell notifications panel listing low-stock and out-of-stock products
+- One-click organised product list: 26 part categories with 149
+  brand-variant products (original/imitation lines included), ready for
+  prices and stock; safe to run twice, duplicates are skipped
+- Sticky topbar keeps the hamburger, search, bell and profile reachable
+  while scrolling; on mobile the sidebar collapses on selection, the
+  ✕ button or tapping outside, and the hamburger becomes ✕ while open
 
 ### Staff dashboard
 
