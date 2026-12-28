@@ -1650,7 +1650,14 @@ renderProducts = function () {
 };
 (function () {
     const search = document.getElementById('globalSearch');
-    if (search) search.addEventListener('input', () => { productPage = 1; renderProducts(); });
+    if (search) search.addEventListener('input', () => {
+        productPage = 1;
+        renderProducts();
+        const panel = document.getElementById('products');
+        if (panel && search.value.trim()) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
     ['productCategoryFilter', 'productSort'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => { productPage = 1; renderProducts(); });
