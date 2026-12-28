@@ -2155,3 +2155,42 @@ img {
     max-height: calc(100vh - 104px);
     overflow-y: auto;
 }
+
+/* Logout confirmation */
+.confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 18, 46, 0.55);
+    backdrop-filter: blur(4px);
+    display: grid;
+    place-items: center;
+    z-index: 100;
+    padding: 20px;
+}
+.confirm-overlay[hidden] { display: none; }
+.confirm-box {
+    background: #fff;
+    border-radius: 20px;
+    padding: 28px;
+    width: min(380px, 100%);
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(10, 33, 80, 0.3);
+}
+.confirm-box h3 { margin: 0 0 8px; color: #0a2150; }
+.confirm-box p { margin: 0 0 22px; color: #64748b; }
+.confirm-actions { display: flex; gap: 12px; }
+.confirm-actions button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.confirm-actions button:hover { transform: translateY(-2px); }
+.confirm-cancel { background: #eef1f7; color: #0a2150; }
+.confirm-logout {
+    background: linear-gradient(135deg, #dc2626, #f26a1b);
+    color: #fff;
+}

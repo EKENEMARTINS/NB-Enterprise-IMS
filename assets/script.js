@@ -1477,3 +1477,49 @@ if (!reduceMotion) {
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
     });
 })();
+
+// ---- Profile menu collapses on selection + logout confirmation ----
+(function () {
+    const profilePanel = document.getElementById('profilePanel');
+    const alertsPanel = document.getElementById('alertsPanel');
+    const overlay = document.getElementById('logoutConfirm');
+
+    // Selecting any profile menu item collapses the menu
+    if (profilePanel) {
+        profilePanel.querySelectorAll('a, label').forEach((item) => {
+            item.addEventListener('click', () => { profilePanel.hidden = true; });
+        });
+    }
+    if (alertsPanel) {
+        alertsPanel.addEventListener('click', () => { alertsPanel.hidden = true; });
+    }
+
+    function askLogout(event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (profilePanel) profilePanel.hidden = true;
+        if (overlay) overlay.hidden = false;
+    }
+    // Capture phase runs before the original logout handler
+    ['logoutLink', 'profileLogout'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', askLogout, true);
+    });
+
+    const cancel = document.getElementById('logoutCancel');
+    if (cancel) cancel.addEventListener('click', () => { overlay.hidden = true; });
+    if (overlay) {
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) overlay.hidden = true;
+        });
+    }
+    const yes = document.getElementById('logoutYes');
+    if (yes) {
+        yes.addEventListener('click', async () => {
+            yes.disabled = true;
+            yes.textContent = 'Logging out...';
+            try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* still leave */ }
+            window.location.href = 'login.html';
+        });
+    }
+})();
