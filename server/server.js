@@ -17,12 +17,27 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '2mb' }));
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+    console.error('SESSION_SECRET must be set in production. Refusing to start.');
+    process.exit(1);
+}
+app.set('trust proxy', 1);
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    if (req.secure) {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+});
 app.use(cookieSession({
     name: 'nb-session',
-    keys: [process.env.SESSION_SECRET || 'change-this-secret-before-hosting'],
+    keys: [process.env.SESSION_SECRET || 'local-dev-only-secret'],
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     httpOnly: true,
     sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
 }));
 
 // Serve the website files from the project root
@@ -85,6 +100,34 @@ function requireAdmin(req, res, next) {
 
 // ---- Auth ----
 // Is registration still open? Only before the first (admin) account.
+
+// ---- Login / recovery rate limiting ----
+const failedAttempts = new Map();
+function attemptKey(req, username) {
+    return req.ip + '|' + String(username || '').trim().toLowerCase();
+}
+function tooManyAttempts(req, username) {
+    const entry = failedAttempts.get(attemptKey(req, username));
+    if (!entry) return false;
+    if (Date.now() - entry.firstAt > 15 * 60 * 1000) {
+        failedAttempts.delete(attemptKey(req, username));
+        return false;
+    }
+    return entry.count >= 8;
+}
+function recordFailure(req, username) {
+    const key = attemptKey(req, username);
+    const entry = failedAttempts.get(key);
+    if (!entry || Date.now() - entry.firstAt > 15 * 60 * 1000) {
+        failedAttempts.set(key, { count: 1, firstAt: Date.now() });
+    } else {
+        entry.count++;
+    }
+}
+function clearFailures(req, username) {
+    failedAttempts.delete(attemptKey(req, username));
+}
+
 app.get('/api/registration-status', async (req, res) => {
     const row = await getOne('SELECT COUNT(*) AS n FROM users');
     res.json({ open: Number(row.n) === 0 });
@@ -125,17 +168,22 @@ app.post('/api/register', async (req, res) => {
 
 app.post('/api/login', async (req, res) => {
     const { username, password } = req.body;
+    if (tooManyAttempts(req, username)) {
+        return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes and try again.' });
+    }
     const user = await getOne(
         'SELECT * FROM users WHERE username = ?',
         [(username || '').trim()]
     );
 
     if (!user || !user.active || !(await bcrypt.compare(password || '', user.password_hash))) {
+        recordFailure(req, username);
         return res.status(401).json({
         error: 'Wrong username or password, or this account is deactivated.',
         });
     }
 
+    clearFailures(req, username);
     req.session.userId = Number(user.id);
     res.json({ user: publicUser(user) });
 });
@@ -151,6 +199,9 @@ app.get('/api/me', requireLogin, (req, res) => {
 
 app.post('/api/forgot-password', async (req, res) => {
     const { username, recoveryCode, newPassword } = req.body;
+    if (tooManyAttempts(req, username)) {
+        return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes and try again.' });
+    }
     const user = await getOne(
         'SELECT * FROM users WHERE username = ?',
         [(username || '').trim()]
@@ -160,8 +211,10 @@ app.post('/api/forgot-password', async (req, res) => {
         await bcrypt.compare((recoveryCode || '').trim().toUpperCase(), user.recovery_code_hash);
 
     if (!codeMatches) {
+        recordFailure(req, username);
         return res.status(401).json({ error: 'Username or recovery code is wrong.' });
     }
+    clearFailures(req, username);
     if (!passwordIsStrong(newPassword || '')) {
         return res.status(400).json({ error: 'New password is too weak.' });
     }

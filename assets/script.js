@@ -1,3 +1,10 @@
+
+// Escape user-entered text before putting it into innerHTML
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+}
 // ============================================================
 // NB Enterprise — frontend logic
 // The pages never store business data themselves. They ask the
@@ -369,8 +376,8 @@ function renderCategories() {
     chips.innerHTML = categories.map((category) => `
         <span class="category-chip">
         <span class="dot" style="background:${category.colour}"></span>
-        ${category.name}
-        <button type="button" data-delete-category="${category.id}" aria-label="Delete ${category.name}">×</button>
+        ${escapeHtml(category.name)}
+        <button type="button" data-delete-category="${category.id}" aria-label="Delete ${escapeHtml(category.name)}">×</button>
         </span>
     `).join('');
 
@@ -403,15 +410,15 @@ function renderProducts() {
         const status = productStatus(product);
         return `
         <tr>
-            <td>${product.sku}</td>
-                <td>${product.name}</td>
+            <td>${escapeHtml(product.sku)}</td>
+                <td>${escapeHtml(product.name)}</td>
                 <td>${category ? category.name : '—'}</td>
                 <td>GH₵ ${Number(product.cost).toFixed(2)}</td>
                 <td>GH₵ ${Number(product.price).toFixed(2)}</td>
                 <td>${product.stock}</td>
                 <td><span class="pill ${status.pill}">${status.label}</span></td>
                 <td>
-                <button type="button" data-delete-product="${product.id}" aria-label="Delete ${product.name}">×</button>
+                <button type="button" data-delete-product="${product.id}" aria-label="Delete ${escapeHtml(product.name)}">×</button>
             </td>
         </tr>
         `;
@@ -516,7 +523,7 @@ function fillProductSelect(selectId) {
     if (!select) return;
     const products = state.products;
     select.innerHTML = '<option value="">Choose product</option>' +
-        products.map((p) => `<option value="${p.id}">${p.name} (${p.stock} in stock)</option>`).join('');
+        products.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (${p.stock} in stock)</option>`).join('');
 }
 
 function renderMovements() {
@@ -532,7 +539,7 @@ function renderMovements() {
         return `
         <tr>
             <td>${index + 1}</td>
-            <td>${movement.product_name || 'Deleted product'}</td>
+            <td>${escapeHtml(movement.product_name || 'Deleted product')}</td>
             <td><span class="pill ${isIn ? 'pill-in' : 'pill-out'}">${isIn ? 'In' : 'Out'}</span></td>
             <td>${movement.quantity}</td>
             <td>${movement.date}</td>
@@ -553,10 +560,10 @@ function renderExpenses() {
     rows.innerHTML = expenses.map((expense) => `
         <tr>
             <td>${expense.date}</td>
-            <td>${expense.description}</td>
-            <td>${expense.category || '—'}</td>
+            <td>${escapeHtml(expense.description)}</td>
+            <td>${escapeHtml(expense.category || '—')}</td>
             <td>GH₵ ${Number(expense.amount).toFixed(2)}</td>
-            <td>${expense.recorded_by}</td>
+            <td>${escapeHtml(expense.recorded_by)}</td>
         </tr>
     `).join('');
 
@@ -812,8 +819,8 @@ function renderAccounts() {
 
     rows.innerHTML = state.users.map((user) => `
         <tr>
-        <td>${user.name}</td>
-        <td>${user.username}</td>
+        <td>${escapeHtml(user.name)}</td>
+        <td>${escapeHtml(user.username)}</td>
         <td>${user.role === 'admin' ? 'Admin' : 'Staff'}</td>
         <td>
             <span class="pill ${user.active ? 'pill-in' : 'pill-out'}">
@@ -926,7 +933,7 @@ function renderStaffPage() {
         const status = productStatus(product);
         return `
         <tr>
-            <td>${product.name}</td>
+            <td>${escapeHtml(product.name)}</td>
             <td>${category ? category.name : '—'}</td>
             <td>GH₵ ${Number(product.price).toFixed(2)}</td>
             <td><strong>${product.stock}</strong></td>
@@ -1063,7 +1070,7 @@ function renderReports() {
         const sold = soldByProduct[product.id] || 0;
         return `
         <tr>
-            <td>${product.name}</td>
+            <td>${escapeHtml(product.name)}</td>
             <td>${product.stock}</td>
             <td>${money(product.cost)}</td>
             <td>${money(product.price)}</td>
