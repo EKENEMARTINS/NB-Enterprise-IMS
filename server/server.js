@@ -373,35 +373,35 @@ app.delete('/api/products/:id', requireLogin, requireAdmin, async (req, res) => 
     res.json({ ok: true });
 });
 
-// Parts as categories: each part is a category, brand variants are products under it.
-// Also cleans up the first loader's broad categories/products (untouched ones only).
+// Load organised product list: part categories with brand-variant products.
+// Safe to run twice: existing categories/products are skipped, nothing deleted.
 app.post('/api/seed-parts', requireLogin, requireAdmin, async (req, res) => {
-    const PARTS = ["Case", "Crank shaft", "Head", "Flywheel", "Magneto plate", "Starter", "Fan", "Carburettor", "Side cover", "Clutch", "Star", "Sprocket drum", "Back handle", "Long support", "Top cover", "Oil pump", "Down plate", "Exhaust pipe", "Oil tank", "Fork", "Steer", "Top bearing", "Clutch / Sprocket bearing", "Bar plate", "Flywheel key", "Oil seal", "Petrol filter", "Adjustment screw", "Stopper wire", "17 stud", "Bar nut", "Cooling plate", "Oil seal cover", "Clutch plate", "Plug cup", "Short pole", "Steer clip (2)", "Petrol tank cover", "Steer bolt", "Plug cup spring", "Flywheel bushing", "Allen bolt (4)", "Left & right nut", "Carb stud (2)", "Oil filter", "Gas bar", "Head gasket", "Oil tank gasket", "Centre gasket", "Down plate gasket", "Exhaust gasket", "Carb gasket", "Exhaust bracket", "Fibre (2)", "Carb mouth", "Carb seat", "8 screws", "8 bolt & nut (4)", "10 bolt & nut (10)", "10 screw (10)", "6 screw (2)", "Petrol pipe", "Plug", "Carb shaft screws", "Bar", "Chain", "Plug spanner", "Allen spanner", "8-10 spanner", "Screwdriver", "8-10 Tee"];
+    const CATALOGUE = {"Cases": ["Ant Saw cases", "Imitation New West cases", "Imitation small cases", "Imitation STIHL cases", "Original New West cases", "Original small cases", "Original STIHL cases", "Timber Force cases"], "Side Covers": ["A1 side covers", "A2 side covers", "Imitation side covers", "Imitation STIHL side covers", "Odii side covers", "Original side covers", "Rhinomec side covers", "Side covers (original)"], "Top Covers": ["Top covers"], "Heads": ["A1 heads", "A2 heads", "Ant Saw heads", "Imitation chainsaw heads", "Original chainsaw heads", "Original STIHL heads", "Powermatic heads", "Tecomec heads"], "Pistons & Rings": ["17/19 ring spanners", "A1 pistons", "Imitation Precision pistons", "Imitation top bearings", "Original Precision pistons", "Original STIHL pistons", "Perfect pistons", "Powermatic rings", "Precision rings", "Starter springs"], "Carburettors & Kits": ["Carb mouths", "Carburettor caps", "Carburettor shafts", "Craftop Solo carburettors", "EGL carburettors", "Imitation STIHL contact sets", "Imitation Tillotson kits", "Original carb kits", "Original STIHL contact sets", "Solo carburettors", "T/W Original STIHL contact sets", "Tillotson poles"], "Shafts": ["A1 shafts", "Ant Saw shafts", "Columbus shafts", "Craftop shafts", "Demo shafts", "EGL shafts", "Imitation Precision shafts", "Imitation R-shafts", "Odii shafts", "Ojenas shafts", "Original Precision shafts", "Original R-shafts", "Tecomec shafts"], "Starters & Springs": ["A1 starters", "A2 starters", "Imitation starters", "Line ropes", "Odii starters", "Ojenas starters", "Perfect starters", "Rubber starters", "Starter handles", "Super starters", "Timber Force starters"], "Chains": ["A1 chains", "A2 chains", "Crocodile chains", "Imitation Carlton chains", "Imitation Tiger chains", "Precision chains"], "Bars & Studs": ["A1 bars", "Bar plates", "Columbus bars", "Imitation bar nuts", "Long bar studs", "Original bar nuts", "Short bar studs"], "Poles": ["Powerman poles", "Powermatic poles", "Red poles"], "Clutches & Drums": ["Cable drums", "Complete clutch plates", "Imitation drums", "Ojenas drum", "Powermatic clutch plates", "Powermatic clutches"], "Plugs": ["A1 plugs", "Imitation Bosch plugs", "Imitation STIHL plugs", "Ojenas plugs", "Original Bosch plugs", "Original plugs", "Original STIHL plugs"], "Steers": ["Imitation steers", "Original steer bolts", "Original steers", "Powermatic steers", "Timber Force steers"], "Back Handles & Supports": ["Back handle", "Back handles", "Long supports", "Odii back handles", "Odii long support", "Powermatic back handles", "Timber Force back handles"], "Forks": ["Odii forks", "Powermatic forks"], "Flywheels & Fanwheels": ["A1 flywheels", "Fanwheels", "Powermatic fanwheels"], "Magneto & Coils": ["A1 mag plates", "Mag top clips", "Ojenas coils"], "Exhaust": ["Ojenas exhaust pipes"], "Oil System": ["New West oil diaphragms", "New West oil pumps", "Odii oil diaphragms", "Oil seal covers"], "Petrol System": ["Petrol pipes", "Petrol tank covers", "Solo petrol tanks"], "Filters & Air Cleaners": ["Fufuo air cleaners", "Petrol filters"], "Screws, Bolts, Nuts & Washers": ["10 screws", "10 washers", "8 washers", "Adjustment screws"], "Tools": ["8 T spanners", "Big pliers", "Craftop files", "Imitation flat files", "Original Horse files 3-in-1", "Plug spanners", "Tape measures"], "Small Machines": ["Small machines"], "Other Parts": ["A1 rims", "New West original sets", "Rubber clips", "Solo gas wires", "Solo gum", "Stopper wires", "Throttle triggers"]};
     const palette = ['#f26a1b', '#0a2150', '#7c3aed', '#16a34a', '#dc2626', '#0891b2'];
-    let removed = 0;
-    for (const oldName of ['Spare Parts', 'Chains & Bars', 'Tools & Accessories']) {
-        const old = await getOne('SELECT * FROM categories WHERE name = ?', [oldName]);
-        if (!old) continue;
-        const untouched = await getAll(
-            'SELECT id FROM products WHERE category_id = ? AND cost = 0 AND price = 0 AND stock = 0',
-            [old.id]
-        );
-        for (const p of untouched) {
-            await run('DELETE FROM movements WHERE product_id = ?', [p.id]);
-            await run('DELETE FROM products WHERE id = ?', [p.id]);
-            removed++;
+    let categoriesAdded = 0;
+    let productsAdded = 0;
+    const names = Object.keys(CATALOGUE);
+    for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        let category = await getOne('SELECT * FROM categories WHERE name = ?', [name]);
+        if (!category) {
+            await run('INSERT INTO categories (name, colour) VALUES (?, ?)', [name, palette[i % palette.length]]);
+            category = await getOne('SELECT * FROM categories WHERE name = ?', [name]);
+            categoriesAdded++;
         }
-        const left = await getOne('SELECT COUNT(*) AS n FROM products WHERE category_id = ?', [old.id]);
-        if (Number(left.n) === 0) await run('DELETE FROM categories WHERE id = ?', [old.id]);
+        for (const productName of CATALOGUE[name]) {
+            const existing = await getOne('SELECT id FROM products WHERE name = ?', [productName]);
+            if (existing) continue;
+            const count = await getOne('SELECT COUNT(*) AS n FROM products');
+            const sku = 'NB-' + String(Number(count.n) + 1).padStart(3, '0');
+            await run(
+                'INSERT INTO products (sku, name, category_id, cost, price, stock, reorder_point) VALUES (?, ?, ?, 0, 0, 0, 5)',
+                [sku, productName, category.id]
+            );
+            productsAdded++;
+        }
     }
-    let added = 0;
-    for (let i = 0; i < PARTS.length; i++) {
-        const existing = await getOne('SELECT id FROM categories WHERE name = ?', [PARTS[i]]);
-        if (existing) continue;
-        await run('INSERT INTO categories (name, colour) VALUES (?, ?)', [PARTS[i], palette[i % palette.length]]);
-        added++;
-    }
-    res.json({ added, removed, total: PARTS.length });
+    res.json({ categoriesAdded, productsAdded });
 });
 
 // ---- Movements ----

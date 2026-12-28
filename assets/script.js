@@ -1529,22 +1529,22 @@ if (!reduceMotion) {
     const btn = document.getElementById('seedPartsBtn');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-        if (!confirm('Set up each part as its own category, so you can add brand variants under it? The earlier broad categories and their untouched products will be removed.')) return;
+        if (!confirm('Load the organised product list (26 part categories, 149 products)? Existing items are kept, duplicates skipped.') return;
         btn.disabled = true;
         btn.textContent = 'Loading parts...';
         try {
             const data = await api('/api/seed-parts', { method: 'POST' });
             const note = document.getElementById('seedPartsNote');
             note.hidden = false;
-            note.textContent = data.added > 0
-                ? '✓ ' + data.added + ' part categories ready. Add your brand variants as products under each part.'
-                : '✓ Part categories already set up — nothing new to add.';
+            note.textContent = data.productsAdded > 0
+                ? '✓ ' + data.productsAdded + ' products loaded in ' + data.categoriesAdded + ' new categories. Now add prices and stock.'
+                : '✓ Product list already loaded — nothing new to add.';
             await refreshAll();
         } catch (err) {
             alert(err.message || 'Could not load the parts list.');
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Load parts as categories';
+            btn.textContent = 'Load organised product list';
         }
     });
 })();
