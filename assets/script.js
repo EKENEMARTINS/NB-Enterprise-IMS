@@ -1529,7 +1529,7 @@ if (!reduceMotion) {
     const btn = document.getElementById('seedPartsBtn');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-        if (!confirm('Load the standard chainsaw parts list into Products? Existing products are kept, duplicates skipped.')) return;
+        if (!confirm('Set up each part as its own category, so you can add brand variants under it? The earlier broad categories and their untouched products will be removed.')) return;
         btn.disabled = true;
         btn.textContent = 'Loading parts...';
         try {
@@ -1537,14 +1537,14 @@ if (!reduceMotion) {
             const note = document.getElementById('seedPartsNote');
             note.hidden = false;
             note.textContent = data.added > 0
-                ? '✓ ' + data.added + ' parts loaded. Now add cost prices, selling prices and stock for each.'
-                : '✓ Parts list already loaded — nothing new to add.';
+                ? '✓ ' + data.added + ' part categories ready. Add your brand variants as products under each part.'
+                : '✓ Part categories already set up — nothing new to add.';
             await refreshAll();
         } catch (err) {
             alert(err.message || 'Could not load the parts list.');
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Load standard chainsaw parts list';
+            btn.textContent = 'Load parts as categories';
         }
     });
 })();
