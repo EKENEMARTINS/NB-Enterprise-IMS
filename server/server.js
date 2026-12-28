@@ -373,6 +373,30 @@ app.delete('/api/products/:id', requireLogin, requireAdmin, async (req, res) => 
     res.json({ ok: true });
 });
 
+// Load the standard chainsaw parts list (admin only, safe to run twice)
+app.post('/api/seed-parts', requireLogin, requireAdmin, async (req, res) => {
+    const PARTS = [{"name": "Case", "category": "Spare Parts"}, {"name": "Crank shaft", "category": "Spare Parts"}, {"name": "Head", "category": "Spare Parts"}, {"name": "Flywheel", "category": "Spare Parts"}, {"name": "Magneto plate", "category": "Spare Parts"}, {"name": "Starter", "category": "Spare Parts"}, {"name": "Fan", "category": "Spare Parts"}, {"name": "Carburettor", "category": "Spare Parts"}, {"name": "Side cover", "category": "Spare Parts"}, {"name": "Clutch", "category": "Spare Parts"}, {"name": "Star", "category": "Spare Parts"}, {"name": "Sprocket drum", "category": "Spare Parts"}, {"name": "Back handle", "category": "Spare Parts"}, {"name": "Long support", "category": "Spare Parts"}, {"name": "Top cover", "category": "Spare Parts"}, {"name": "Oil pump", "category": "Spare Parts"}, {"name": "Down plate", "category": "Spare Parts"}, {"name": "Exhaust pipe", "category": "Spare Parts"}, {"name": "Oil tank", "category": "Spare Parts"}, {"name": "Fork", "category": "Spare Parts"}, {"name": "Steer", "category": "Spare Parts"}, {"name": "Top bearing", "category": "Spare Parts"}, {"name": "Clutch / Sprocket bearing", "category": "Spare Parts"}, {"name": "Bar plate", "category": "Spare Parts"}, {"name": "Flywheel key", "category": "Spare Parts"}, {"name": "Oil seal", "category": "Spare Parts"}, {"name": "Petrol filter", "category": "Spare Parts"}, {"name": "Adjustment screw", "category": "Spare Parts"}, {"name": "Stopper wire", "category": "Spare Parts"}, {"name": "17 stud", "category": "Spare Parts"}, {"name": "Bar nut", "category": "Spare Parts"}, {"name": "Cooling plate", "category": "Spare Parts"}, {"name": "Oil seal cover", "category": "Spare Parts"}, {"name": "Clutch plate", "category": "Spare Parts"}, {"name": "Plug cup", "category": "Spare Parts"}, {"name": "Short pole", "category": "Spare Parts"}, {"name": "Steer clip (2)", "category": "Spare Parts"}, {"name": "Petrol tank cover", "category": "Spare Parts"}, {"name": "Steer bolt", "category": "Spare Parts"}, {"name": "Plug cup spring", "category": "Spare Parts"}, {"name": "Flywheel bushing", "category": "Spare Parts"}, {"name": "Allen bolt (4)", "category": "Spare Parts"}, {"name": "Left & right nut", "category": "Spare Parts"}, {"name": "Carb stud (2)", "category": "Spare Parts"}, {"name": "Oil filter", "category": "Spare Parts"}, {"name": "Gas bar", "category": "Chains & Bars"}, {"name": "Head gasket", "category": "Spare Parts"}, {"name": "Oil tank gasket", "category": "Spare Parts"}, {"name": "Centre gasket", "category": "Spare Parts"}, {"name": "Down plate gasket", "category": "Spare Parts"}, {"name": "Exhaust gasket", "category": "Spare Parts"}, {"name": "Carb gasket", "category": "Spare Parts"}, {"name": "Exhaust bracket", "category": "Spare Parts"}, {"name": "Fibre (2)", "category": "Spare Parts"}, {"name": "Carb mouth", "category": "Spare Parts"}, {"name": "Carb seat", "category": "Spare Parts"}, {"name": "8 screws", "category": "Spare Parts"}, {"name": "8 bolt & nut (4)", "category": "Spare Parts"}, {"name": "10 bolt & nut (10)", "category": "Spare Parts"}, {"name": "10 screw (10)", "category": "Spare Parts"}, {"name": "6 screw (2)", "category": "Spare Parts"}, {"name": "Petrol pipe", "category": "Spare Parts"}, {"name": "Plug", "category": "Spare Parts"}, {"name": "Carb shaft screws", "category": "Spare Parts"}, {"name": "Bar", "category": "Chains & Bars"}, {"name": "Chain", "category": "Chains & Bars"}, {"name": "Plug spanner", "category": "Tools & Accessories"}, {"name": "Allen spanner", "category": "Tools & Accessories"}, {"name": "8-10 spanner", "category": "Tools & Accessories"}, {"name": "Screwdriver", "category": "Tools & Accessories"}, {"name": "8-10 Tee", "category": "Tools & Accessories"}];
+    const colours = { 'Spare Parts': '#f26a1b', 'Chains & Bars': '#0a2150', 'Tools & Accessories': '#7c3aed' };
+    let added = 0;
+    for (const part of PARTS) {
+        let category = await getOne('SELECT * FROM categories WHERE name = ?', [part.category]);
+        if (!category) {
+            await run('INSERT INTO categories (name, colour) VALUES (?, ?)', [part.category, colours[part.category]]);
+            category = await getOne('SELECT * FROM categories WHERE name = ?', [part.category]);
+        }
+        const existing = await getOne('SELECT id FROM products WHERE name = ?', [part.name]);
+        if (existing) continue;
+        const count = await getOne('SELECT COUNT(*) AS n FROM products');
+        const sku = 'NB-' + String(Number(count.n) + 1).padStart(3, '0');
+        await run(
+            'INSERT INTO products (sku, name, category_id, cost, price, stock, reorder_point) VALUES (?, ?, ?, 0, 0, 0, 5)',
+            [sku, part.name, category.id]
+        );
+        added++;
+    }
+    res.json({ added, total: PARTS.length });
+});
+
 // ---- Movements ----
 const STOCK_EFFECT = { purchase: 1, return: 1, sale: -1, damage: -1 };
 
