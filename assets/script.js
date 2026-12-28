@@ -1529,7 +1529,7 @@ if (!reduceMotion) {
     const btn = document.getElementById('seedPartsBtn');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-        if (!confirm('Load the organised product list (26 part categories, 149 products)? Existing items are kept, duplicates skipped.') return;
+        if (!confirm('Load the organised product list (26 part categories, 149 products)? Existing items are kept, duplicates skipped.')) return;
         btn.disabled = true;
         btn.textContent = 'Loading parts...';
         try {
