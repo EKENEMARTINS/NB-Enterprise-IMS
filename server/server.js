@@ -10,6 +10,7 @@ if (fs.existsSync(envPath) && process.loadEnvFile) {
 
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const cookieSession = require('cookie-session');
 const { db, getOne, getAll, run, initDatabase } = require('./db');
 
@@ -109,6 +110,42 @@ function requireAdmin(req, res, next) {
 // ---- Auth ----
 // Is registration still open? Only before the first (admin) account.
 
+
+// ---- Two-factor authentication (TOTP, authenticator apps) ----
+function base32Encode(buf) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let bits = 0, value = 0, output = '';
+    for (const byte of buf) {
+        value = (value << 8) | byte; bits += 8;
+        while (bits >= 5) { output += chars[(value >>> (bits - 5)) & 31]; bits -= 5; }
+    }
+    if (bits > 0) output += chars[(value << (5 - bits)) & 31];
+    return output;
+}
+function base32Decode(str) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let bits = 0, value = 0; const bytes = [];
+    for (const ch of str.toUpperCase().replace(/[^A-Z2-7]/g, '')) {
+        value = (value << 5) | chars.indexOf(ch); bits += 5;
+        if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; }
+    }
+    return Buffer.from(bytes);
+}
+function totpCode(secret, counter) {
+    const msg = Buffer.alloc(8);
+    msg.writeBigUInt64BE(BigInt(counter));
+    const hash = crypto.createHmac('sha1', base32Decode(secret)).update(msg).digest();
+    const offset = hash[hash.length - 1] & 15;
+    const code = ((hash[offset] & 127) << 24) | (hash[offset + 1] << 16) |
+        (hash[offset + 2] << 8) | hash[offset + 3];
+    return String(code % 1000000).padStart(6, '0');
+}
+function totpValid(secret, code) {
+    if (!secret || !/^\d{6}$/.test(String(code || ''))) return false;
+    const counter = Math.floor(Date.now() / 30000);
+    return [counter - 1, counter, counter + 1].some((c) => totpCode(secret, c) === String(code));
+}
+
 // ---- Login / recovery rate limiting ----
 const failedAttempts = new Map();
 function attemptKey(req, username) {
@@ -175,7 +212,7 @@ app.post('/api/register', async (req, res) => {
 });
 
 app.post('/api/login', async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password, totp } = req.body;
     if (tooManyAttempts(req, username)) {
         return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes and try again.' });
     }
@@ -191,6 +228,10 @@ app.post('/api/login', async (req, res) => {
         });
     }
 
+    if (user.totp_secret && !totpValid(user.totp_secret, totp)) {
+        recordFailure(req, username);
+        return res.status(401).json({ error: 'Enter the 6-digit code from your authenticator app.', needsTotp: true });
+    }
     clearFailures(req, username);
     req.session.userId = Number(user.id);
     req.session.sessionVersion = Number(user.session_version || 0);
@@ -535,6 +576,68 @@ app.post('/api/logout-everywhere', requireLogin, async (req, res) => {
     await run('UPDATE users SET session_version = session_version + 1 WHERE id = ?', [req.user.id]);
     req.session = null;
     res.json({ ok: true });
+});
+
+
+// ---- 2FA setup, customers, product images, ranged reports ----
+app.post('/api/2fa/setup', requireLogin, async (req, res) => {
+    const secret = base32Encode(crypto.randomBytes(20));
+    await run('UPDATE users SET totp_secret = ? WHERE id = ?', [secret, req.user.id]);
+    await audit(req, '2fa.enable', req.user.username);
+    res.json({ secret, otpauth: 'otpauth://totp/NB%20Enterprise:' +
+        encodeURIComponent(req.user.username) + '?secret=' + secret + '&issuer=NB%20Enterprise' });
+});
+app.post('/api/2fa/disable', requireLogin, async (req, res) => {
+    if (!totpValid(req.user.totp_secret, req.body.code)) {
+        return res.status(401).json({ error: 'Wrong authenticator code.' });
+    }
+    await run("UPDATE users SET totp_secret = '' WHERE id = ?", [req.user.id]);
+    await audit(req, '2fa.disable', req.user.username);
+    res.json({ ok: true });
+});
+app.get('/api/customers', requireLogin, async (req, res) => {
+    res.json({ customers: await getAll('SELECT * FROM customers ORDER BY name') });
+});
+app.post('/api/customers', requireLogin, async (req, res) => {
+    const { name, phone } = req.body;
+    if (!name || !name.trim()) return res.status(400).json({ error: 'Customer name is required.' });
+    await run('INSERT INTO customers (name, phone) VALUES (?, ?)', [name.trim(), (phone || '').trim()]);
+    res.json({ ok: true });
+});
+app.delete('/api/customers/:id', requireLogin, requireAdmin, async (req, res) => {
+    await run('DELETE FROM customers WHERE id = ?', [req.params.id]);
+    res.json({ ok: true });
+});
+app.post('/api/products/:id/image', requireLogin, requireAdmin, async (req, res) => {
+    const { image } = req.body;
+    if (typeof image !== 'string' || (image && !image.startsWith('data:image/')) || image.length > 1500000) {
+        return res.status(400).json({ error: 'Invalid image.' });
+    }
+    await run('UPDATE products SET image = ? WHERE id = ?', [image, req.params.id]);
+    res.json({ ok: true });
+});
+app.get('/api/reports/range', requireLogin, requireAdmin, async (req, res) => {
+    const from = req.query.from || '0000-01-01';
+    const to = req.query.to || '9999-12-31';
+    const revenue = await getOne(
+        "SELECT COALESCE(SUM(quantity * unit_price), 0) AS total FROM movements WHERE type = 'sale' AND date BETWEEN ? AND ?", [from, to]);
+    const purchases = await getOne(
+        "SELECT COALESCE(SUM(quantity * unit_price), 0) AS total FROM movements WHERE type = 'purchase' AND date BETWEEN ? AND ?", [from, to]);
+    const expenses = await getOne(
+        'SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE date BETWEEN ? AND ?', [from, to]);
+    const byProduct = await getAll(
+        `SELECT p.name, SUM(m.quantity) AS units, SUM(m.quantity * m.unit_price) AS revenue,
+                SUM(m.quantity * (m.unit_price - p.cost)) AS profit
+         FROM movements m JOIN products p ON p.id = m.product_id
+         WHERE m.type = 'sale' AND m.date BETWEEN ? AND ?
+         GROUP BY p.id ORDER BY revenue DESC`, [from, to]);
+    res.json({
+        revenue: Number(revenue.total), purchases: Number(purchases.total),
+        expenses: Number(expenses.total),
+        profit: Number(revenue.total) - Number(purchases.total) - Number(expenses.total),
+        byProduct: byProduct.map((r) => ({ name: r.name, units: Number(r.units),
+            revenue: Number(r.revenue), profit: Number(r.profit) })),
+    });
 });
 
 // ---- Movements ----

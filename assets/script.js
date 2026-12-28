@@ -233,6 +233,8 @@ if (registerForm) {
         } catch (err) {
             error.textContent = err.message;
             error.hidden = false;
+            const group = document.getElementById('totpGroup');
+            if (group && /authenticator/i.test(err.message)) group.hidden = false;
         }
     });
 }
@@ -291,6 +293,7 @@ if (loginForm) {
             body: {
             username: document.getElementById('loginUsername').value,
             password: document.getElementById('loginPassword').value,
+            totp: (document.getElementById('loginTotp') || {}).value || '',
             },
         });
         window.location.href = user.role === 'admin' ? 'dashboard.html' : 'staff.html';
@@ -1735,4 +1738,91 @@ renderProducts = function () {
             } catch (err) { /* admin only */ }
         }, 800);
     }
+})();
+
+// ---- Customers, invoices, 2FA, ranged profit report, low-stock WhatsApp, product images ----
+(function () {
+    async function loadCustomers() {
+        const list = document.getElementById('customerList');
+        if (!list) return;
+        try {
+            const data = await api('/api/customers');
+            list.innerHTML = data.customers.length
+                ? data.customers.map((c) => `<p class="panel-note"><strong>${escapeHtml(c.name)}</strong> ${escapeHtml(c.phone || '')}
+                    <button type="button" data-invoice-customer="${escapeHtml(c.name)}">Print invoice</button>
+                    <button type="button" data-delete-customer="${c.id}">×</button></p>`).join('')
+                : '<p class="empty-state">No customers yet.</p>';
+            list.querySelectorAll('[data-delete-customer]').forEach((b) =>
+                b.addEventListener('click', async () => {
+                    if (!confirm('Delete this customer?')) return;
+                    await api(`/api/customers/${b.dataset.deleteCustomer}`, { method: 'DELETE' });
+                    loadCustomers();
+                }));
+            list.querySelectorAll('[data-invoice-customer]').forEach((b) =>
+                b.addEventListener('click', () => printInvoice(b.dataset.invoiceCustomer)));
+        } catch (err) { /* not signed in */ }
+    }
+    function printInvoice(customer) {
+        const sales = (state.movements || []).filter((m) => m.type === 'sale').slice(0, 20);
+        const total = sales.reduce((s, m) => s + m.quantity * m.unit_price, 0);
+        const win = window.open('', '_blank');
+        win.document.write(`<html><head><title>NB Enterprise Invoice</title>
+            <style>body{font-family:Arial;padding:40px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:left}</style></head>
+            <body><h1>NB Enterprise</h1><p>Nana Boakye Enterprise · +233 59 566 5611</p>
+            <h2>Invoice — ${escapeHtml(customer)}</h2><p>${new Date().toLocaleDateString()}</p>
+            <table><tr><th>Date</th><th>Item</th><th>Qty</th><th>Amount</th></tr>
+            ${sales.map((m) => `<tr><td>${escapeHtml(m.date)}</td><td>${escapeHtml(m.product_name || '')}</td><td>${m.quantity}</td><td>GH₵ ${(m.quantity * m.unit_price).toFixed(2)}</td></tr>`).join('')}
+            </table><h3>Total: GH₵ ${total.toFixed(2)}</h3>
+            <script>window.print()<\/script></body></html>`);
+        win.document.close();
+    }
+    const form = document.getElementById('customerForm');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await api('/api/customers', { method: 'POST', body: {
+                name: document.getElementById('customerName').value,
+                phone: document.getElementById('customerPhone').value } });
+            form.reset(); loadCustomers();
+        });
+        setTimeout(loadCustomers, 800);
+    }
+    const setup = document.getElementById('setup2faBtn');
+    if (setup) setup.addEventListener('click', async () => {
+        if (!confirm('Enable 2FA? You will need an authenticator app code at every login.')) return;
+        const data = await api('/api/2fa/setup', { method: 'POST' });
+        const note = document.getElementById('twoFactorNote');
+        note.hidden = false;
+        note.textContent = 'Add this secret to your authenticator app now (shown once): ' + data.secret;
+    });
+    const disable = document.getElementById('disable2faBtn');
+    if (disable) disable.addEventListener('click', async () => {
+        const code = prompt('Enter current authenticator code to disable 2FA:');
+        if (!code) return;
+        try { await api('/api/2fa/disable', { method: 'POST', body: { code } }); alert('2FA disabled.'); }
+        catch (err) { alert(err.message); }
+    });
+    const everywhere = document.getElementById('logoutEverywhereBtn');
+    if (everywhere) everywhere.addEventListener('click', async () => {
+        if (!confirm('Log out on all devices, including this one?')) return;
+        await api('/api/logout-everywhere', { method: 'POST' });
+        window.location.href = 'login.html';
+    });
+    const rangeBtn = document.getElementById('reportRangeBtn');
+    if (rangeBtn) rangeBtn.addEventListener('click', async () => {
+        const from = document.getElementById('reportFrom').value;
+        const to = document.getElementById('reportTo').value;
+        const data = await api(`/api/reports/range?from=${from}&to=${to}`);
+        document.getElementById('reportRangeResult').innerHTML =
+            `<p class="panel-note">Revenue GH₵ ${data.revenue.toFixed(2)} · Purchases GH₵ ${data.purchases.toFixed(2)} · Expenses GH₵ ${data.expenses.toFixed(2)} · <strong>Profit GH₵ ${data.profit.toFixed(2)}</strong></p>` +
+            data.byProduct.map((r) => `<p class="panel-note">${escapeHtml(r.name)} — ${r.units} sold, revenue GH₵ ${r.revenue.toFixed(2)}, profit GH₵ ${r.profit.toFixed(2)}</p>`).join('');
+    });
+    setTimeout(() => {
+        const link = document.getElementById('lowStockWhatsApp');
+        if (link && state.products) {
+            const low = state.products.filter((p) => p.stock <= p.reorder_point);
+            const text = 'NB Enterprise low stock:\n' + low.map((p) => `- ${p.name}: ${p.stock} left`).join('\n');
+            link.href = 'https://wa.me/233595665611?text=' + encodeURIComponent(text);
+        }
+    }, 1200);
 })();

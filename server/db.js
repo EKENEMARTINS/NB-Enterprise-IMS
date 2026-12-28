@@ -32,6 +32,8 @@ async function initDatabase() {
     try { await db.execute('ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
     try { await db.execute('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already exists */ }
     try { await db.execute('ALTER TABLE movements ADD COLUMN customer TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
+    try { await db.execute('ALTER TABLE users ADD COLUMN totp_secret TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
+    try { await db.execute('ALTER TABLE products ADD COLUMN image TEXT DEFAULT \'\''); } catch (e) { /* already exists */ }
     await db.batch([
         `CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,6 +86,12 @@ async function initDatabase() {
             actor TEXT NOT NULL,
             action TEXT NOT NULL,
             detail TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            phone TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`,
         `CREATE TABLE IF NOT EXISTS settings (

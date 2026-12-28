@@ -345,10 +345,26 @@
                         </thead>
                         <tbody id="reportRows"></tbody>
                     </table>
+                    <div class="product-tools">
+                        <label>From <input type="date" id="reportFrom"></label>
+                        <label>To <input type="date" id="reportTo"></label>
+                        <button type="button" class="btn-auth inline-btn" id="reportRangeBtn">Profit report for period</button>
+                    </div>
+                    <div id="reportRangeResult"></div>
                     <p class="empty-state" id="reportEmpty">No products yet, so there is nothing to report.</p>
                 </section>
 
                 <!-- Settings -->
+                <section class="panel" id="customersPanel">
+                    <h3>Customers</h3>
+                    <form id="customerForm" class="product-form">
+                        <input type="text" id="customerName" placeholder="Customer name" required>
+                        <input type="tel" id="customerPhone" placeholder="Phone / WhatsApp">
+                        <button type="submit" class="btn-auth inline-btn">Add customer</button>
+                    </form>
+                    <div id="customerList"></div>
+                </section>
+
                 <section class="panel" id="auditPanel">
                     <h3>Activity Log</h3>
                     <p class="panel-note">Recent important actions on this dashboard.</p>
@@ -368,6 +384,13 @@
                         <button type="submit" class="btn-auth inline-btn">Save settings</button>
                     </form>
                     <p class="panel-note" id="settingsSaved" hidden>✓ Settings saved.</p>
+                    <div class="product-tools">
+                        <button type="button" class="btn-auth inline-btn" id="setup2faBtn">Enable two-factor authentication</button>
+                        <button type="button" class="btn-auth inline-btn" id="disable2faBtn">Disable 2FA</button>
+                        <button type="button" class="btn-auth inline-btn" id="logoutEverywhereBtn">Log out everywhere</button>
+                        <a class="btn-auth inline-btn" id="lowStockWhatsApp" target="_blank" rel="noopener">Send low-stock list on WhatsApp</a>
+                    </div>
+                    <p class="panel-note" id="twoFactorNote" hidden></p>
                 </section>
 
                 <!-- My Account -->
