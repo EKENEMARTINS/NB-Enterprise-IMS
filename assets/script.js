@@ -1548,3 +1548,19 @@ if (!reduceMotion) {
         }
     });
 })();
+
+// ---- Hamburger icon becomes X while the mobile menu is open ----
+(function () {
+    const menuBtn = document.getElementById('menuBtn');
+    const sidebar = document.querySelector('.sidebar');
+    if (!menuBtn || !sidebar) return;
+    const icon = menuBtn.querySelector('i');
+    function syncIcon() {
+        const open = sidebar.classList.contains('open');
+        if (icon) icon.className = open ? 'bx bx-x' : 'bx bx-menu';
+        menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+        menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    new MutationObserver(syncIcon).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+    syncIcon();
+})();
