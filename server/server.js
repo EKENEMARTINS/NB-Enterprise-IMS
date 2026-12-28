@@ -26,6 +26,11 @@ app.use(cookieSession({
 }));
 
 // Serve the website files from the project root
+// Never serve backend code or config as static files
+app.use('/server', (req, res) => {
+    res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
+});
+
 app.use(express.static(path.join(__dirname, '..')));
 
 // ---- Helpers ----
