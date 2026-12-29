@@ -1639,6 +1639,9 @@ renderProducts = function () {
             if (!p) return;
             const name = prompt('Product name:', p.name); if (name === null) return;
             const sku = prompt('SKU:', p.sku); if (sku === null) return;
+            const price = prompt('Selling price (GH₵):', p.price); if (price === null) return;
+            const cost = prompt('Cost price (GH₵):', p.cost); if (cost === null) return;
+            const stock = prompt('Quantity in stock:', p.stock); if (stock === null) return;
             const reorder = prompt('Reorder point:', p.reorder_point); if (reorder === null) return;
             try {
                 await api(`/api/products/${p.id}`, { method: 'PATCH',
